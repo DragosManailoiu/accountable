@@ -4,6 +4,9 @@
 // 2. The end-to-end tests, on as many workers as this machine can run well.
 // 3. The speed tests, alone, because their timings need a quiet machine.
 //
+// --coverage makes the two unit test layers fail below 80% coverage, and --quick
+// stops after stage 1. npm run check uses both. Plain npm test uses neither.
+//
 // The database path is chosen here, once, because Playwright reads its config again
 // in every worker: a path made there would differ between the servers and the resets.
 
@@ -16,6 +19,9 @@ import { chooseWorkers } from "./test-plan.mjs";
 import { readPlaywright, readPytest, readVitest, summarize } from "./test-report.mjs";
 
 setup();
+
+const withCoverage = process.argv.includes("--coverage");
+const quickOnly = process.argv.includes("--quick");
 
 const startedAt = performance.now();
 
@@ -53,12 +59,20 @@ const quickChecks = [
   {
     name: "Type check",
     command: node,
-    args: [bin("typescript", "bin", "tsc"), "--noEmit", "-p", "frontend"],
+    // TypeScript 7 lives in @typescript/native. The "typescript" package is the 6.x one that typescript-eslint needs.
+    args: [bin("@typescript", "native", "bin", "tsc"), "--noEmit", "-p", "frontend"],
   },
   {
     name: "Backend",
     command: "uv",
-    args: ["run", "--no-sync", "pytest", "-q", `--junit-xml=${report("backend.xml")}`],
+    args: [
+      "run",
+      "--no-sync",
+      "pytest",
+      "-q",
+      `--junit-xml=${report("backend.xml")}`,
+      ...(withCoverage ? ["--cov", "--cov-report=term-missing:skip-covered"] : []),
+    ],
     read: () => readPytest(text("backend.xml")),
   },
   {
@@ -72,6 +86,7 @@ const quickChecks = [
       "--reporter=default",
       "--reporter=json",
       `--outputFile.json=${report("frontend.json")}`,
+      ...(withCoverage ? ["--coverage"] : []),
     ],
     read: () => readVitest(text("frontend.json"), ROOT),
   },
@@ -119,11 +134,13 @@ function run(layer) {
 
 const finished = await Promise.all(quickChecks.map(run));
 
-console.log(`\nEnd-to-end tests, on ${workers} ${workers === 1 ? "worker" : "workers"}\n`);
-finished.push(await run(browserLayer("End-to-end", "main", workers)));
+if (!quickOnly) {
+  console.log(`\nEnd-to-end tests, on ${workers} ${workers === 1 ? "worker" : "workers"}\n`);
+  finished.push(await run(browserLayer("End-to-end", "main", workers)));
 
-console.log("\nSpeed tests, on their own\n");
-finished.push(await run(browserLayer("Speed", "speed", 1)));
+  console.log("\nSpeed tests, on their own\n");
+  finished.push(await run(browserLayer("Speed", "speed", 1)));
+}
 
 rmSync(folder, { recursive: true, force: true });
 

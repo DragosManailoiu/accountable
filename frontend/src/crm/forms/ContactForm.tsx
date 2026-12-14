@@ -41,6 +41,33 @@ type Props = {
   onSaved?: (saved: ContactDetail) => void;
 };
 
+function defaultsFor(
+  record: Contact | undefined,
+  defaultName: string | undefined,
+  defaultOrganizationId: number | null | undefined,
+): Values {
+  return {
+    name: record?.name ?? defaultName ?? "",
+    organization_id: record ? record.organization_id : (defaultOrganizationId ?? null),
+    email: record?.email ?? "",
+    phone: record?.phone ?? "",
+    job_title: record?.job_title ?? "",
+    status: record?.status ?? "lead",
+  };
+}
+
+/** The backend stores a blank field as nothing. */
+function payloadFrom(values: Values) {
+  return {
+    name: values.name,
+    organization_id: values.organization_id,
+    email: values.email || null,
+    phone: values.phone || null,
+    job_title: values.job_title || null,
+    status: values.status,
+  };
+}
+
 export function ContactForm({ record, defaultName, defaultOrganizationId, onClose, onSaved }: Props) {
   const organizations = useOrganizations();
   useCloseIfUnreadable([organizations], onClose);
@@ -58,14 +85,7 @@ export function ContactForm({ record, defaultName, defaultOrganizationId, onClos
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(contactSchema(record)),
-    defaultValues: {
-      name: record?.name ?? defaultName ?? "",
-      organization_id: record ? record.organization_id : (defaultOrganizationId ?? null),
-      email: record?.email ?? "",
-      phone: record?.phone ?? "",
-      job_title: record?.job_title ?? "",
-      status: record?.status ?? "lead",
-    },
+    defaultValues: defaultsFor(record, defaultName, defaultOrganizationId),
   });
 
   const organizationBlankAllowed = record !== undefined && record.organization_id === null;
@@ -76,14 +96,7 @@ export function ContactForm({ record, defaultName, defaultOrganizationId, onClos
 
   async function submit(values: Values) {
     try {
-      const saved = await save.mutateAsync({
-        name: values.name,
-        organization_id: values.organization_id,
-        email: values.email || null,
-        phone: values.phone || null,
-        job_title: values.job_title || null,
-        status: values.status,
-      });
+      const saved = await save.mutateAsync(payloadFrom(values));
       toast.success("Contact saved.");
       onSaved?.(saved);
       onClose();

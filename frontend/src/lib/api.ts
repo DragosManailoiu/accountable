@@ -55,18 +55,20 @@ type Options = {
   signal?: AbortSignal;
 };
 
-async function readJson(reply: Response): Promise<any> {
+/** What the backend's error replies carry. Every field is optional because a reply can be anything. */
+type ErrorBody = { detail?: string; fields?: Record<string, string> };
+
+async function readErrorBody(reply: Response): Promise<ErrorBody | null> {
   try {
-    return await reply.json();
+    return (await reply.json()) as ErrorBody | null;
   } catch {
     return null;
   }
 }
 
-export async function api<T>(path: string, { method = "GET", body, signal }: Options = {}): Promise<T> {
-  let reply: Response;
+async function send(path: string, { method = "GET", body, signal }: Options): Promise<Response> {
   try {
-    reply = await fetch(`/api${path}`, {
+    return await fetch(`/api${path}`, {
       method,
       signal,
       headers: body === undefined ? undefined : { "Content-Type": "application/json" },
@@ -77,7 +79,9 @@ export async function api<T>(path: string, { method = "GET", body, signal }: Opt
     setConnectionLost(true);
     throw new ApiError("connection", CONNECTION_MESSAGE);
   }
+}
 
+function checkBackendAnswered(reply: Response) {
   // The backend answers every error in JSON. A non-JSON 5xx comes from the dev
   // server, which is still up but can't reach the backend behind it.
   const isJson = reply.headers.get("content-type")?.includes("application/json") ?? false;
@@ -86,15 +90,18 @@ export async function api<T>(path: string, { method = "GET", body, signal }: Opt
     throw new ApiError("connection", CONNECTION_MESSAGE);
   }
   setConnectionLost(false);
+}
 
-  if (reply.ok) {
-    return (reply.status === 204 ? undefined : await reply.json()) as T;
-  }
+async function errorFor(reply: Response): Promise<ApiError> {
+  const data = await readErrorBody(reply);
+  if (reply.status === 404) return new ApiError("missing", data?.detail ?? "That record no longer exists.");
+  if (reply.status === 422) return new ApiError("fields", data?.detail ?? "Check the form.", data?.fields ?? {});
+  return new ApiError("server", data?.detail ?? "Something went wrong.");
+}
 
-  const data = await readJson(reply);
-  if (reply.status === 404) throw new ApiError("missing", data?.detail ?? "That record no longer exists.");
-  if (reply.status === 422) {
-    throw new ApiError("fields", data?.detail ?? "Check the form.", data?.fields ?? {});
-  }
-  throw new ApiError("server", data?.detail ?? "Something went wrong.");
+export async function api<T>(path: string, options: Options = {}): Promise<T> {
+  const reply = await send(path, options);
+  checkBackendAnswered(reply);
+  if (!reply.ok) throw await errorFor(reply);
+  return (reply.status === 204 ? undefined : await reply.json()) as T;
 }

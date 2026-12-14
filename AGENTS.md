@@ -13,9 +13,26 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 
 Update `docs/STATUS.md` when you finish a piece of work
 
+## Checks
+
+Run `npm run check` from the project root before calling any work finished, and fix what it finds until it passes. Don't weaken a rule to make it pass. If a rule doesn't suit the project, ask the project owner first.
+
+It runs every check below, keeps going if one fails, ends with a summary, and exits with an error if any of them failed:
+
+- Prettier and ESLint for the frontend (the recommended TypeScript, React Hooks and accessibility rules)
+- `ruff format` and `ruff check` for the backend
+- A maximum cyclomatic complexity of 15 per function, from ESLint's `complexity` rule and ruff's `C901` rule
+- `tsc` for the frontend and `ty` for the backend
+- `gitleaks` over the files and the git history. The git-ignored `.env` is allowed
+- `npm test`, with unit test coverage of at least 80% for the backend and the frontend
+
+`npm run check:quick` runs the same checks without the end-to-end tests, which is enough while you work. `npm run format` fixes the formatting for both sides. Lint findings it can't fix are left for you.
+
+`gitleaks` has to be installed: <https://github.com/gitleaks/gitleaks#installing>. The rest comes with `npm run dev` or `npm test`'s first-run setup.
+
 ## Testing
 
-Run `npm test` from the project root before calling any work finished, and fix failures until it passes.
+`npm run check` includes `npm test`, which can also be run on its own. Fix failures until it passes.
 
 It runs the type check, the backend unit tests (pytest), the frontend unit tests (Vitest) and the end-to-end tests (Playwright), ends with a summary, and exits with an error if any of them failed. It takes about two minutes on 10 cores, and uses its own temporary databases. It picks the number of end-to-end workers from the machine's cores and memory. `ACCOUNTABLE_TEST_WORKERS=2 npm test` sets it by hand.
 

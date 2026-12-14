@@ -12,15 +12,17 @@ import {
   type Row,
   type RowData,
 } from "@tanstack/react-table";
-import { ArrowDown, ArrowUp, Pencil, Search, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useNavigate } from "react-router";
+import { useEffect, useMemo, type ReactNode } from "react";
 
-import { useAddress, type AddressChange } from "../lib/useAddress";
-import { EmptyState } from "./EmptyState";
+import type { AddressChange } from "../lib/useAddress";
+import { DataTableHeaderCell } from "./DataTableHeaderCell";
+import { DataTablePager } from "./DataTablePager";
+import { DataTableRow } from "./DataTableRow";
+import { DataTableEmpty } from "./DataTableEmpty";
+import { DataTableSearch } from "./DataTableSearch";
 import { LoadFailed } from "./LoadFailed";
-
-export const PAGE_SIZE = 50;
+import { PAGE_SIZE } from "./tablePaging";
+import { useTableAddress } from "./useTableAddress";
 
 const features = tableFeatures({
   rowSortingFeature,
@@ -80,6 +82,10 @@ function blankToUndefined<V>(value: V | null | undefined | ""): V | undefined {
   return value === null || value === "" ? undefined : (value as V | undefined);
 }
 
+function cellContent<T>(column: TableColumn<T>, row: T): ReactNode {
+  return column.cell ? column.cell(row) : (column.value(row) ?? "");
+}
+
 export function DataTable<T extends RowData>({
   noun,
   rows,
@@ -97,59 +103,22 @@ export function DataTable<T extends RowData>({
   filtered = false,
   clearParams = [],
 }: Props<T>) {
-  const navigate = useNavigate();
-  const { params, latest, update } = useAddress();
-
-  function readSort(address: URLSearchParams) {
-    const id = address.get("sort");
-    return id && columns.some((column) => column.id === id)
-      ? { id, desc: address.get("dir") === "desc" }
-      : defaultSort;
-  }
-
-  function readPage(address: URLSearchParams) {
-    return Math.max(1, Number.parseInt(address.get("page") ?? "1", 10) || 1);
-  }
-
-  const search = params.get("q") ?? "";
-  const sort = readSort(params);
-  const page = readPage(params);
-
-  // The box keeps its own text, because the address updates a moment later and a
-  // box fed from it would drop whatever was typed in between. It follows the
-  // address only when something else changed it: Clear search, back or forward.
-  const [searchText, setSearchText] = useState(search);
-  useEffect(() => {
-    if (search === (latest.current.get("q") ?? "")) setSearchText(search);
-  }, [search, latest]);
-
-  /** Ascending, then descending. A further click never clears the sort. */
-  function toggleSort(id: string) {
-    const current = readSort(latest.current);
-    const desc = current.id === id ? !current.desc : false;
-    update((address) => {
-      address.set("sort", id);
-      address.set("dir", desc ? "desc" : "asc");
-      address.delete("page");
-    });
-  }
-
-  function setSearch(value: string) {
-    setSearchText(value);
-    update((next) => {
-      if (value) next.set("q", value);
-      else next.delete("q");
-      next.delete("page");
-    });
-  }
-
-  function clearSearch() {
-    update((next) => {
-      next.delete("q");
-      next.delete("page");
-      clearParams.forEach((name) => next.delete(name));
-    });
-  }
+  const {
+    search,
+    searchText,
+    sort,
+    page,
+    update,
+    toggleSort,
+    setSearch,
+    clearSearch,
+    currentPagination,
+    setPageIndex,
+  } = useTableAddress(
+    columns.map((column) => column.id),
+    defaultSort,
+    clearParams,
+  );
 
   const columnDefs = useMemo(
     () =>
@@ -190,19 +159,15 @@ export function DataTable<T extends RowData>({
     },
     onGlobalFilterChange: () => undefined,
     onPaginationChange: (updater) => {
-      const current = { pageIndex: readPage(latest.current) - 1, pageSize: PAGE_SIZE };
+      const current = currentPagination();
       const next = typeof updater === "function" ? updater(current) : updater;
-      update((address) => {
-        if (next.pageIndex > 0) address.set("page", String(next.pageIndex + 1));
-        else address.delete("page");
-      });
+      setPageIndex(next.pageIndex);
     },
   });
 
   const matching = table.getFilteredRowModel().rows.length;
   const lastPage = Math.max(1, Math.ceil(matching / PAGE_SIZE));
   const visible = table.getRowModel().rows;
-  const first = (page - 1) * PAGE_SIZE + 1;
 
   // Deleting the last row on the last page, or an old link, can leave the address
   // past the end, where there'd be no rows and no paging to get back with.
@@ -219,40 +184,22 @@ export function DataTable<T extends RowData>({
   return (
     <div className="flex flex-col gap-2.5 px-5 pb-4">
       <div className="flex items-center gap-3">
-        <div className="relative w-[320px]">
-          <Search size={16} aria-hidden="true" className="absolute top-[11px] left-3 text-muted" />
-          <input
-            type="search"
-            value={searchText}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={`Search ${noun === "activity" ? "activities" : `${noun}s`}`}
-            aria-label={`Search ${noun}s`}
-            className="input bg-panel pl-9"
-          />
-        </div>
+        <DataTableSearch noun={noun} value={searchText} onChange={setSearch} />
         {filters?.(update)}
       </div>
 
       <div className="panel p-2">
         <LoadFailed keeping={rows !== undefined} error={error} onRetry={onRetry} />
 
-        {rows !== undefined && rows.length === 0 && !search && !filtered && (
-          <EmptyState message={`No ${noun}s yet. Add the first one.`}>
-            <button type="button" className="btn btn-primary" onClick={onAdd}>
-              Add {noun}
-            </button>
-          </EmptyState>
-        )}
-
-        {rows !== undefined && matching === 0 && (search !== "" || filtered) && (
-          <EmptyState message={`No ${noun}s match.`}>
-            <button type="button" className="btn btn-secondary" onClick={clearSearch}>
-              Clear search
-            </button>
-          </EmptyState>
-        )}
-
-        {rows === undefined && !error && <div className="h-40" aria-busy="true" />}
+        <DataTableEmpty
+          noun={noun}
+          total={rows?.length}
+          matching={matching}
+          searching={search !== "" || filtered}
+          failed={Boolean(error)}
+          onAdd={onAdd}
+          onClearSearch={clearSearch}
+        />
 
         {matching > 0 && (
           <table className="w-full table-fixed border-separate border-spacing-0">
@@ -260,24 +207,15 @@ export function DataTable<T extends RowData>({
               <tr>
                 {table.getHeaderGroups()[0].headers.map((header) => {
                   const column = cells.get(header.column.id)!;
-                  const sorted = header.column.getIsSorted();
                   return (
-                    <th
+                    <DataTableHeaderCell
                       key={header.id}
-                      scope="col"
-                      aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}
-                      className={`h-9 px-2.5 text-[13px] font-semibold ${column.numeric ? "text-right" : "text-left"} ${column.width ?? ""}`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleSort(column.id)}
-                        className={`inline-flex items-center gap-1 rounded ${column.numeric ? "flex-row-reverse" : ""}`}
-                      >
-                        {column.header}
-                        {sorted === "asc" && <ArrowUp size={13} aria-hidden="true" />}
-                        {sorted === "desc" && <ArrowDown size={13} aria-hidden="true" />}
-                      </button>
-                    </th>
+                      header={column.header}
+                      sorted={header.column.getIsSorted()}
+                      numeric={column.numeric}
+                      width={column.width}
+                      onSort={() => toggleSort(column.id)}
+                    />
                   );
                 })}
                 <th scope="col" className="w-[84px]">
@@ -287,85 +225,30 @@ export function DataTable<T extends RowData>({
             </thead>
             <tbody>
               {visible.map((row) => (
-                <tr
+                <DataTableRow
                   key={row.id}
-                  onClick={() => navigate(rowHref(row.original))}
-                  className="group h-11 cursor-pointer hover:bg-page"
-                >
-                  {row.getAllCells().map((cell, index) => {
+                  name={rowName(row.original)}
+                  href={rowHref(row.original)}
+                  cells={row.getAllCells().map((cell) => {
                     const column = cells.get(cell.column.id)!;
-                    const shown = column.cell ? column.cell(row.original) : (column.value(row.original) ?? "");
-                    return (
-                      <td
-                        key={cell.id}
-                        className={`truncate px-2.5 first:rounded-l-[10px] ${column.numeric ? "num text-right text-[13px]" : ""}`}
-                      >
-                        {index === 0 ? (
-                          <Link
-                            to={rowHref(row.original)}
-                            onClick={(event) => event.stopPropagation()}
-                            className="block truncate rounded font-medium"
-                          >
-                            {shown}
-                          </Link>
-                        ) : (
-                          shown
-                        )}
-                      </td>
-                    );
+                    return { id: cell.id, numeric: column.numeric, content: cellContent(column, row.original) };
                   })}
-                  <td className="rounded-r-[10px] pr-1 text-right whitespace-nowrap">
-                    <button
-                      type="button"
-                      aria-label={`Edit ${rowName(row.original)}`}
-                      className="icon-btn"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onEdit(row.original);
-                      }}
-                    >
-                      <Pencil size={16} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Delete ${rowName(row.original)}`}
-                      className="icon-btn"
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onDelete(row.original);
-                      }}
-                    >
-                      <Trash2 size={16} aria-hidden="true" />
-                    </button>
-                  </td>
-                </tr>
+                  onEdit={() => onEdit(row.original)}
+                  onDelete={() => onDelete(row.original)}
+                />
               ))}
             </tbody>
           </table>
         )}
 
         {matching > PAGE_SIZE && (
-          <div className="flex items-center justify-end gap-3 px-2.5 pt-2.5 pb-1">
-            <span className="num text-[13px] text-muted">
-              {first}-{Math.min(first + PAGE_SIZE - 1, matching)} of {matching}
-            </span>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={page <= 1}
-              onClick={() => table.previousPage()}
-            >
-              Previous
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              disabled={page >= lastPage}
-              onClick={() => table.nextPage()}
-            >
-              Next
-            </button>
-          </div>
+          <DataTablePager
+            page={page}
+            lastPage={lastPage}
+            matching={matching}
+            onPrevious={() => table.previousPage()}
+            onNext={() => table.nextPage()}
+          />
         )}
       </div>
     </div>

@@ -24,8 +24,33 @@ testpaths = ["backend/tests"]
 # Starlette's test client now prefers httpx2. The plan's stack uses httpx, which still works.
 filterwarnings = ["ignore:Using `httpx` with"]
 
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["backend"]
+
+[tool.ruff.lint]
+# ruff's default rules, plus C901 for how many ways one function can branch.
+extend-select = ["C901"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ty.src]
+include = ["backend"]
+
+[tool.coverage.run]
+source = ["backend/accountable"]
+branch = true
+
+[tool.coverage.report]
+fail_under = 80
+
 [dependency-groups]
 dev = [
     "httpx>=0.28.1",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.7",
+    "ty>=1.4.0",
 ]

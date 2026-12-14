@@ -13,10 +13,13 @@ Commands are npm scripts in a `package.json` at the repo root, with `frontend/` 
 
 - `npm run dev` fetches whatever is missing on the first run, then starts the backend and the frontend together and prints the app's address
 - `npm test` runs all the tests and fails if any test fails
+- `npm run check` runs the linters, formatters, type checks, secret scan and `npm test` with 80% unit test coverage, and fails if any of them fails. `npm run check:quick` leaves out the end-to-end tests, and `npm run format` fixes the formatting
 - `npm run seed` resets the database to the sample data, after asking
 - `npm run empty` empties the database, after asking
 
 `docs/STATUS.md` says how to run the app. `README.md` is the course's own guide, so leave it as it is.
+
+The checks use Prettier and ESLint (with `typescript-eslint`, React Hooks and `jsx-a11y`) for the frontend, ruff and ty for the backend, `tsc` for the frontend's types and gitleaks for secrets. The frontend's type check and `@typescript/native` run TypeScript 7, while the `typescript` package is the 6.x compatibility build, because `typescript-eslint` doesn't support 7 yet. Drop that alias when it does.
 
 Testing will cover:
 

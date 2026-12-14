@@ -1,4 +1,6 @@
+from collections.abc import Mapping
 from datetime import datetime
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import delete, insert, select, update
@@ -17,8 +19,8 @@ def _get(conn, activity_id: int):
     return row
 
 
-@router.post("", status_code=201)
-def add_activity(body: schemas.ActivityCreate, now: datetime = Depends(db.utc_now)) -> schemas.Activity:
+@router.post("", status_code=201, response_model=schemas.Activity)
+def add_activity(body: schemas.ActivityCreate, now: Annotated[datetime, Depends(db.utc_now)]) -> Mapping[str, Any]:
     values = body.model_dump()
     if (values["contact_id"] is None) == (values["deal_id"] is None):
         raise schemas.FieldError({"contact_id": "Choose a contact or a deal, not both"})
@@ -28,12 +30,12 @@ def add_activity(body: schemas.ActivityCreate, now: datetime = Depends(db.utc_no
             chosen = values[field]
             if chosen is not None and conn.scalar(select(table.c.id).where(table.c.id == chosen)) is None:
                 raise schemas.FieldError({field: "That record no longer exists"})
-        new_id = conn.execute(insert(activities).values(**values)).inserted_primary_key[0]
+        new_id = db.new_id(conn.execute(insert(activities).values(**values)))
         return _get(conn, new_id)._mapping
 
 
-@router.patch("/{activity_id}")
-def edit_activity(activity_id: schemas.PathId, body: schemas.ActivityUpdate) -> schemas.Activity:
+@router.patch("/{activity_id}", response_model=schemas.Activity)
+def edit_activity(activity_id: schemas.PathId, body: schemas.ActivityUpdate) -> Mapping[str, Any]:
     fields = body.model_dump(exclude_unset=True)
     with db.writing() as conn:
         _get(conn, activity_id)

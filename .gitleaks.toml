@@ -1,0 +1,12 @@
+title = "Accountable"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "The git-ignored .env holds the real secrets on purpose, and is never committed."
+paths = ['''(^|/)\.env$''']
+
+[[allowlists]]
+description = "Downloaded packages, which aren't ours and are never committed."
+paths = ['''(^|/)(node_modules|\.venv)/''']

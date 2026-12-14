@@ -1,7 +1,8 @@
 """The dashboard's figures and the funnel, all in one reply."""
 
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
-from typing import Any
+from typing import Annotated, Any, TypedDict
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import and_, select
@@ -23,9 +24,16 @@ def whole_percent(part: int, whole: int) -> int:
     return 0 if whole == 0 else (part * 200 + whole) // (whole * 2)
 
 
-def month_series(won: list[Any], today: date) -> list[dict[str, Any]]:
+class Month(TypedDict):
+    month: str
+    label: str
+    revenue: int
+    deals: int
+
+
+def month_series(won: Sequence[Any], today: date) -> list[Month]:
     index = today.year * 12 + today.month - 1
-    months = []
+    months: list[Month] = []
     for back in range(MONTHS - 1, -1, -1):
         year, month = (index - back) // 12, (index - back) % 12 + 1
         months.append({"month": f"{year}-{month:02d}", "label": MONTH_LABELS[month - 1], "revenue": 0, "deals": 0})
@@ -38,7 +46,7 @@ def month_series(won: list[Any], today: date) -> list[dict[str, Any]]:
     return months
 
 
-def funnel(all_deals: list[Any], changes: list[Any]) -> list[dict[str, Any]]:
+def funnel(all_deals: Sequence[Any], changes: Sequence[Any]) -> list[dict[str, Any]]:
     """Value that has reached each stage, from each deal's furthest stage so far.
 
     The history is what counts, so moving back removes nothing. Being lost isn't
@@ -60,7 +68,9 @@ def funnel(all_deals: list[Any], changes: list[Any]) -> list[dict[str, Any]]:
         {
             "stage": stage,
             "value": reached[place],
-            "carried": None if place == 0 or reached[place - 1] == 0 else whole_percent(reached[place], reached[place - 1]),
+            "carried": None
+            if place == 0 or reached[place - 1] == 0
+            else whole_percent(reached[place], reached[place - 1]),
         }
         for place, stage in enumerate(FUNNEL_STAGES)
     ]
@@ -95,15 +105,15 @@ def follow_ups(conn, today: date) -> dict[str, Any]:
         }
         for row in rows
     ]
-    overdue = sum(item["overdue"] for item in items)
+    overdue = sum(row.follow_up_date < today for row in rows)
     return {"overdue": overdue, "upcoming": len(items) - overdue, "items": items}
 
 
-@router.get("/dashboard")
+@router.get("/dashboard", response_model=schemas.Dashboard)
 def dashboard(
-    today: date = Depends(db.local_today),
-    now: datetime = Depends(db.utc_now),
-) -> schemas.Dashboard:
+    today: Annotated[date, Depends(db.local_today)],
+    now: Annotated[datetime, Depends(db.utc_now)],
+) -> Mapping[str, Any]:
     with db.reading() as conn:
         all_deals = conn.execute(
             select(deals.c.id, deals.c.stage, deals.c.value, deals.c.probability, deals.c.close_date)

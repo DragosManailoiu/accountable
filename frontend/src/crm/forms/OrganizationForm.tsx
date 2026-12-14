@@ -28,6 +28,25 @@ type Props = {
   onSaved?: (saved: OrganizationDetail) => void;
 };
 
+function defaultsFor(record: Organization | undefined, defaultName: string | undefined): Values {
+  return {
+    name: record?.name ?? defaultName ?? "",
+    website: record?.website ?? "",
+    industry: record?.industry ?? "",
+    notes: record?.notes ?? "",
+  };
+}
+
+/** The backend stores a blank field as nothing. */
+function payloadFrom(values: Values) {
+  return {
+    name: values.name,
+    website: values.website || null,
+    industry: values.industry || null,
+    notes: values.notes || null,
+  };
+}
+
 export function OrganizationForm({ record, defaultName, onClose, onSaved }: Props) {
   const save = useSaveOrganization(record?.id);
   const {
@@ -38,22 +57,12 @@ export function OrganizationForm({ record, defaultName, onClose, onSaved }: Prop
     formState: { errors },
   } = useForm<Values>({
     resolver: zodResolver(schema),
-    defaultValues: {
-      name: record?.name ?? defaultName ?? "",
-      website: record?.website ?? "",
-      industry: record?.industry ?? "",
-      notes: record?.notes ?? "",
-    },
+    defaultValues: defaultsFor(record, defaultName),
   });
 
   async function submit(values: Values) {
     try {
-      const saved = await save.mutateAsync({
-        name: values.name,
-        website: values.website || null,
-        industry: values.industry || null,
-        notes: values.notes || null,
-      });
+      const saved = await save.mutateAsync(payloadFrom(values));
       toast.success("Organization saved.");
       onSaved?.(saved);
       onClose();
