@@ -4,9 +4,12 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 
 ## Where to find things
 
-- `docs/intent.md`: what we're building
+- `docs/spec.md`: the whole product as it stands today. Read this first
 - `docs/TECH_STACK.md`: the stack
+- `docs/STANDARDS.md`: the coding standards. Follow them when you write code
 - `docs/STATUS.md`: what's done so far
+- `docs/REVIEW.md`: how changes are reviewed
+- `docs/changes/<branch name>/`: each change has its own folder, named after its branch, with its `intent.md` and `plan.md`. Read only the current change's folder, and leave the other changes' folders alone. The MVP's is `docs/changes/mvp/`
 
 Update `docs/STATUS.md` when you finish a piece of work
 
