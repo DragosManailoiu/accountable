@@ -1,0 +1,40 @@
+# Git hooks, installed by npm install (the "prepare" script) or `npx lefthook install`.
+# Pre-commit stays quick: it formats what's staged, then lints, type checks and scans for
+# secrets. The tests are left to npm run check and npm test, and `git commit --no-verify`
+# skips this hook when it really has to.
+
+pre-commit:
+  jobs:
+    # Formatting comes first, so everything after it sees the formatted files. stage_fixed
+    # adds the formatted files back to the commit.
+    - name: Prettier, frontend
+      glob: "frontend/**/*"
+      run: node node_modules/prettier/bin/prettier.cjs --write --ignore-unknown {staged_files}
+      stage_fixed: true
+
+    - name: ruff format, backend
+      glob: "backend/**/*.py"
+      run: uv run --no-sync ruff format {staged_files}
+      stage_fixed: true
+
+    - name: ESLint, frontend
+      root: frontend/
+      glob: "*.{js,mjs,cjs,ts,tsx}"
+      run: node ../node_modules/eslint/bin/eslint.js --max-warnings 0 {staged_files}
+
+    - name: ruff check, backend
+      glob: "backend/**/*.py"
+      run: uv run --no-sync ruff check {staged_files}
+
+    # The type checkers look at the whole project, because a change in one file can
+    # break another.
+    - name: tsc, frontend
+      glob: "frontend/**/*.{ts,tsx,json}"
+      run: node node_modules/@typescript/native/bin/tsc --noEmit -p frontend
+
+    - name: ty, backend
+      glob: "backend/**/*.py"
+      run: uv run --no-sync ty check backend
+
+    - name: gitleaks, staged changes
+      run: node scripts/gitleaks-staged.mjs

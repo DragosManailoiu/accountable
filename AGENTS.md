@@ -30,6 +30,12 @@ It runs every check below, keeps going if one fails, ends with a summary, and ex
 
 `gitleaks` has to be installed: <https://github.com/gitleaks/gitleaks#installing>. The rest comes with `npm run dev` or `npm test`'s first-run setup.
 
+Three hooks back this up:
+
+- A git pre-commit hook (`lefthook.yml`, installed by `npm install`) formats the staged files, then runs lint, types and gitleaks on them. It skips the tests to stay quick. `git commit --no-verify` skips it, which is for the project owner to decide.
+- A Stop hook (`.claude/hooks/check-on-stop.mjs`) runs `npm run check:quick` when you finish a turn. If it fails, it sends the failure back to you once. Fix it. It lets you stop on the next attempt, so it can't loop.
+- A PreToolUse hook (`.claude/hooks/block-env-edits.mjs`) blocks any edit to `.env`, which holds the real secrets. `.env.example` is fine to edit.
+
 ## Testing
 
 `npm run check` includes `npm test`, which can also be run on its own. Fix failures until it passes.
