@@ -41,6 +41,18 @@ The plan is `docs/changes/dark-mode/plan.md`. Progress by phase:
 - **Desktop notifications:** when Claude Code finishes responding in this repo, the Stop hook shows a desktop notification with the project name and a short preview of the final message. It fires only when the hook lets the agent stop: after `npm run check:quick` passes, or on the retry after a failed check, which is let go without running the checks again. A failed check that sends the agent back doesn't notify. It uses a Windows toast, macOS Notification Center or Linux `notify-send` depending on the platform.
 - **Windows toast timing:** the hook waits for the notifier to exit, up to 10 seconds, before it ends. On Windows the toast didn't show when the notifier was detached, or when the hook exited right after starting it. Checked by hand on Windows only. macOS and Linux weren't tried.
 
+## Harness improvements
+
+One entry per run of `docs/IMPROVE.md`, newest first. "Seen once" lists mistakes that haven't repeated yet, so the next round can tell when one has.
+
+### dark-mode
+
+- **Changed:** `AGENTS.md` now says that a change the tests can't see, such as a hook, is run for real and confirmed by the project owner before it counts as finished. The toast passed all 1,379 tests and showed nothing, and the first two reviews found bugs that their tests didn't see either. The third review's "still open" item about uncommitted fixes is marked fixed, checked against `HEAD`. `docs/IMPROVE.md` now has this log, so a repeat can be counted.
+- **Seen once:**
+  - A line meant as a temporary test, "delete once seen", was left in this file.
+  - New code passed `npm run check:quick` with no test: `notifyPromptComplete` and its 10-second cap.
+  - A fix made a test prove less: on Windows `stopTree` force-kills the tree, so "Ctrl+C stops both servers" no longer shows that a graceful stop works.
+
 ## Compared with the chosen mockup
 
 The app was compared with `docs/mockups/4-chosen-design.html` using Playwright, at 1440 by 900 and 1280 by 720, with the sample data seeded for the mockup's date of Oct 31, 2026. The Pipeline matches the mockup exactly. The Dashboard's layout, figures and charts match to within a pixel, and its Recent activity list holds different entries, because the mockup's are examples. Organizations, Contacts and Deals aren't in the mockup, and use the same shell, colors and type.
@@ -116,7 +128,7 @@ A third review of the `mvp` branch against `main` using `docs/REVIEW.md` found t
 ### Important
 
 1. **"Today" froze in an open tab.** The top bar's date and the Late and Overdue chips read the clock once while drawing. A tab left open overnight kept yesterday's date until a full reload, and a deal due yesterday didn't show as late on the Pipeline. Reproduced in Chrome by moving the clock past midnight. (T8, P6) Fixed: `lib/useToday.ts` checks the clock every minute and whenever the window is used again, because timers stop while a laptop sleeps. The dashboard reads its figures again when the day changes, because the backend works them out for one day. The 16 new tests were also run against the code before the fix, and all but the one guarding against needless reads fail there.
-2. **The fixes from the first two reviews aren't committed.** `frontend/vite.config.ts` at the last commit has neither `cors: false` nor `fs.allow`, and the `0002` migration isn't tracked, so merging the branch as committed would bring those problems back. Still open: the plan leaves commits to the project owner, and this has to happen before the merge.
+2. **The fixes from the first two reviews aren't committed.** `frontend/vite.config.ts` at the last commit has neither `cors: false` nor `fs.allow`, and the `0002` migration isn't tracked, so merging the branch as committed would bring those problems back. Fixed: both are committed now. `vite.config.ts` at `HEAD` has `cors: false` and `fs.allow`, and the `0002` migration is tracked.
 
 ### Nits
 

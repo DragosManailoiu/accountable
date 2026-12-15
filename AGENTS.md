@@ -37,6 +37,8 @@ Three hooks back this up:
 - A Stop hook (`.claude/hooks/check-on-stop.mjs`) runs `npm run check:quick` when you finish a turn. If it fails, it sends the failure back to you once. Fix it. It lets you stop on the next attempt, so it can't loop. When the agent is allowed to stop, the hook shows a desktop notification that the prompt completed.
 - A PreToolUse hook (`.claude/hooks/block-env-edits.mjs`) blocks any edit to `.env`, which holds the real secrets. `.env.example` is fine to edit.
 
+Passing checks don't prove a hook, a notification or anything else outside the browser and the API works. For a change like that, run the real thing and ask the project owner what they saw before calling it finished.
+
 ## Testing
 
 `npm run check` includes `npm test`, which can also be run on its own. Fix failures until it passes.
