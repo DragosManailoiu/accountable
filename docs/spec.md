@@ -20,7 +20,7 @@ One salesperson, using Accountable on their own computer every day with their ow
 
 ### Not in the product yet
 
-Sign-in, user accounts or several users; a dark mode or a layout for phones; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the pipeline stages; importing or exporting data. Sign-in, several people sharing the same data and a record of who did what are for a later change, as is making Accountable available to people beyond the computer it runs on.
+Sign-in, user accounts or several users; a layout for phones; following the device's own dark or light setting; AI features; email, calendar or phone integrations; currencies other than US dollars; reports beyond the dashboard; tags or custom fields; changing the pipeline stages; importing or exporting data. Sign-in, several people sharing the same data and a record of who did what are for a later change, as is making Accountable available to people beyond the computer it runs on.
 
 ## Concerns
 
@@ -68,6 +68,11 @@ Say if you want any of these changed.
 - The dashboard's won figures link to Deals showing Won deals only. Deals has no stage filter of its own, so this one only shows after following those links, with a button to show every stage.
 - Moving between open stages in the deal form leaves the close date alone, including one that's just been typed. A trip through Won or Lost and back restores it.
 - Leaving the When box untouched keeps an activity's exact time. The box only holds minutes.
+- Light is the default, and dark is only ever chosen with the toggle. The device's own setting is ignored for now, so someone who has their whole system on dark still sees Accountable in light until they switch it.
+- In dark mode the Won stage swaps colors: a Sea Mist fill with Midnight text, where light mode has a Midnight fill with Sea Mist text. A Midnight block would vanish on a dark page. The other five stages keep their fills in both modes.
+- The choice is saved in the browser, under the address the app is opened at. `localhost:5173` and `127.0.0.1:5173` are separate addresses to a browser, so each remembers its own choice.
+- If the browser won't save the choice, the toggle still works until the page is closed, and the next visit opens in light. Nothing is shown about it.
+- Behind a dialog, light mode dims the page with Midnight, and dark mode lightens it with a veil of Sea Mist. Panels are black in dark mode, so a dark dim would leave a black dialog with no edge at all. The brand has no outlines, so even so the edge stays faint (1.48:1 against a dimmed panel, 2.13:1 against the dimmed page), like a panel on the page. This one is worth a look by eye.
 
 ---
 
@@ -91,12 +96,22 @@ The "Not in the product yet" list above applies throughout.
 
 ## App shell
 
-- **N1.** A top bar on every screen links to the five sections: Dashboard, Organizations, Contacts, Deals and Pipeline. The app opens on the Dashboard.
+- **N1.** A top bar on every screen links to the five sections: Dashboard, Organizations, Contacts, Deals and Pipeline, and holds the color mode toggle (L1). The app opens on the Dashboard.
 - **N2.** Every section and record has its own address, so refresh, back and forward all work.
-- **N3.** The app is designed for light mode at 1280px wide and up. There's no phone layout.
+- **N3.** The app is designed for 1280px wide and up, in light and in dark mode. There's no phone layout.
 - **N4.** Opening a record that no longer exists shows "This deal no longer exists" (or the matching word) with a link back to its section. So does an address that couldn't be a record, such as `/deals/abc`. An unknown address shows "This page no longer exists" with a link to the Dashboard, and keeps the top bar.
 - **N5.** If the backend can't be reached, the app says so and says to check that Accountable is still running. It never shows a blank screen.
 - **N6.** If a screen's data can't be read for any other reason, the screen says so and offers Try again. What's already showing stays, and a failed read never shows figures or an empty list as if they were real.
+
+## Color mode
+
+- **L1.** A toggle sits at the far right of the top bar, beside today's date, on every screen, including the "no longer exists" screens and the connection and read errors. It's an icon button: a moon in light mode and a sun in dark mode. Its label for screen readers names what it does, "Switch to dark mode" or "Switch to light mode".
+- **L2.** Light mode is the default. The choice is saved in the browser, so it holds after a refresh and a restart. It's applied before the first screen is painted, so a saved choice never flashes the other mode.
+- **L3.** Light mode looks exactly as it did before dark mode existed, apart from the toggle.
+- **L4.** Dark mode covers every section and everything on it: tables, record pages, the dashboard's charts, the pipeline, dialogs and their overlay, pickers, tooltips, messages, empty states and error states. Nothing stays light. Native controls, such as date fields, scrollbars and drop-downs, follow the mode too.
+- **L5.** Every pair of text and background reaches 4.5:1 in dark mode, as in light mode, with the same exception as in light mode: the small white text on the exact brand Cerulean and Raspberry fills (concern 2). Focus rings and chart marks are not text, and keep to 3:1 where they carry meaning. The pairs are listed in [the color tokens](#color-tokens).
+- **L6.** Switching is instant and changes no data. The open screen stays where it is, with its search, sort, page, scroll and open dialog intact. The charts change color without drawing in again.
+- **L7.** If the browser can't save the choice, the toggle still works for that visit, and there's no error on screen or in the console (Q2).
 
 ## Tables
 
@@ -306,7 +321,7 @@ backend/accountable/
 backend/tests/
 frontend/src/
   main.tsx, App.tsx, styles.css
-  lib/                            fetch client, money and date formatting
+  lib/                            fetch client, money and date formatting, color mode
   components/                     Shell, DataTable, RecordPicker, ConfirmDelete, LoadFailed, Chip and others
   crm/
     queries.ts, deals.ts, Timeline.tsx
@@ -461,6 +476,7 @@ A timeline merges activities and stage changes in the backend, removes duplicate
 
 - **Data:** TanStack Query holds all server data, and it refetches when the window regains focus. After any write, invalidate everything. With one user and this little data, that's simple and hard to get wrong.
 - **Today:** the page can stay open for days, so anything on screen that depends on the date uses `useToday`, which checks the clock every minute and whenever the window is used again. The dashboard reads its figures again when the day changes.
+- **Color mode:** the mode is the `data-theme` attribute on `<html>`, `light` or `dark`, and `styles.css` defines the tokens for each under it. Components use token names only, never a color value and never a `dark:` variant, so there's one place to change a color. The saved choice is `localStorage["accountable-theme"]`. A small inline script in `index.html` reads it and sets the attribute before the app loads, which is what stops a flash. It sets `color-scheme` to match, so native controls follow. A `useColorMode` hook in `lib/` reads and sets the mode for the toggle. Every read or write of storage sits in a try block, so a browser that blocks storage doesn't break the app (L7), and a saved value that isn't `light` or `dark` is ignored. Charts and the Radix dialogs take their colors from the tokens, so they need no mode logic of their own. Sonner's messages get their background and text from the tokens through its style variables. No color is typed in a component: the few that are today, such as the white on the Negotiation and Lost fills, the white ring on the chart's dot and the drag shadow, become tokens or are read from one. The link underline and the scrollbar thumb are Sea Mist today, which is Ink in dark mode, so they use the Soft line token, which is Sea Mist in light mode and changes nothing there. The mode needs no backend and no new library.
 - **Instant updates:** only the pipeline move and the follow-up tick update the screen before the server replies, and both roll back on failure.
 - **Board figures:** worked out in the browser from the deals list, so they change as a card lands. They use the same formula as the backend, with a unit test on each side using the same cases.
 - **Dragging:** a 6px move starts a drag, so a click still opens the deal. Keyboard dragging comes from dnd-kit's keyboard sensor. Cards are memoized to stay smooth at 500 deals. Columns aren't virtualized, because that conflicts with dropping a card anywhere. Each column is a droppable, and the board has one draggable that's pointed at a card as it's picked up. While a card is dragged, the others slide apart around a pale slot showing where it will land, and the gap closes behind it. `@dnd-kit/sortable` was dropped: its per-card hooks re-render every card each time a drag crosses a card, which took 241ms at 500 deals. The longest task on this board is about 70ms to 180ms, slowest on the first drags after loading.
@@ -469,7 +485,7 @@ A timeline merges activities and stage changes in the backend, removes duplicate
 
 ### Shell
 
-A white rounded bar across the top holds the Accountable wordmark, set in Instrument Sans, then the five sections with icons and labels, and today's date at the far right. The current section is a Sea Green pill with Midnight text. The bar floats on the page background with space around it, so there's no line across the top of the page. There's no logo yet: `assets/accountable.jpg` is the course illustration.
+A rounded bar in the panel color across the top holds the Accountable wordmark, set in Instrument Sans, then the five sections with icons and labels, and today's date, then the color mode toggle at the far right. The current section is a Sea Green pill with Midnight text, in both modes. The toggle (L1) is a 36px round icon button with the same hover tint as the section links, and the standard focus ring. The bar floats on the page background with space around it, so there's no line across the top of the page. There's no logo yet: `assets/accountable.jpg` is the course illustration.
 
 ### Dashboard
 
@@ -538,20 +554,44 @@ The brand skill is the source for all of this.
 
 ### Color tokens
 
-| Token | Value | Use |
-|---|---|---|
-| Page | `#F0F4F5` | Page background, row hover |
-| Panel | `#FFFFFF` | Panels and cards |
-| Ink | `#073B4C` Midnight | All body text and headings |
-| Muted ink | `#4A6B76` | Secondary text (5.74:1 on white, 5.19:1 on Page) |
-| Primary | `#06D6A0` Sea Green, Midnight text | Main buttons, current section |
-| Sea Green text | `#047A5B` | If Sea Green is ever needed as text (5.33:1 on white, 4.81:1 on Page) |
-| Marigold text | `#866522` | If Marigold is ever needed as text (5.39:1 on white, 4.86:1 on Page) |
-| Information | `#118AB2` Cerulean, white text | Focus rings, stage-change entries, charts |
-| Alert | `#EF476F` Raspberry, white text | Delete buttons, charts |
-| Small chip, Information | `#107FA4`, white text | Negotiation chips (4.57:1) |
-| Small chip, Alert | `#D23E62`, white text | Late, Overdue and Lost chips (4.56:1) |
-| Late tint | `#FDECF1` | Late cards (Midnight text on it is 10.61:1) |
+Every color is a token, defined once for each mode in `styles.css` and nowhere else. A token that is the same in both modes is written once. The dark column follows the brand skill: a `#04232E` page, black panels and cards, and Sea Mist ink. Ratios are against the panel (black in dark mode) and the page. The dark values and ratios are new in this change and were worked out for it.
+
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| Page | `#F0F4F5` | `#04232E` | Page background, row hover |
+| Panel | `#FFFFFF` | `#000000` | Panels and cards |
+| Ink | `#073B4C` Midnight | `#CDD8DB` Sea Mist | All body text and headings (dark: 14.44:1 on Panel, 11.24:1 on Page) |
+| Muted ink | `#4A6B76` | `#8FA7AF` | Secondary text (light: 5.74:1 on Panel, 5.19:1 on Page. Dark: 8.31:1 and 6.47:1) |
+| Primary | `#06D6A0` Sea Green | same | Main buttons, current section. The text on it is always Midnight `#073B4C`, in both modes (6.40:1). |
+| Sea Green text | `#047A5B` | `#06D6A0` | If Sea Green is ever needed as text (light: 5.33:1 on Panel, 4.81:1 on Page. Dark: 11.13:1 and 8.66:1) |
+| Marigold text | `#866522` | `#FFC145` | If Marigold is ever needed as text (light: 5.39:1 on Panel, 4.86:1 on Page. Dark: 12.97:1 and 10.09:1) |
+| Information | `#118AB2` Cerulean, white text | same | Focus rings, stage-change entries, charts. As a focus ring in dark mode it's 5.30:1 on Panel and 4.13:1 on Page. |
+| Alert | `#EF476F` Raspberry, white text | same | Delete buttons, charts |
+| Small chip, Information | `#107FA4`, white text | same | Negotiation chips (4.57:1) |
+| Small chip, Alert | `#D23E62`, white text | same | Late, Overdue and Lost chips (4.56:1) |
+| Late tint | `#FDECF1` | `#33121E` | Late cards (Ink on it is 10.61:1 in light, 11.59:1 in dark. Muted ink in dark is 6.67:1.) |
+| Quiet line | `#E4ECEE` | `#1B3F4A` | Chart grid lines. Decoration only. |
+| Soft line | `#CDD8DB` Sea Mist | `#3A5C67` | Link underlines and scrollbar thumbs (dark: 2.91:1 on Panel) |
+| Drop slot | Sea Mist at 50% | `#2A505C` | The slot showing where a dragged card will land (Ink on it in dark is 6.02:1) |
+| Dim | Midnight at 40% | Sea Mist at 20% | Behind a dialog |
+| Won fill | `#073B4C` Midnight, Sea Mist text | `#CDD8DB` Sea Mist, Midnight text | The Won stage everywhere: chips, column header, funnel segment (dark: 8.30:1) |
+| Chart mark | `#073B4C` Midnight | `#CDD8DB` Sea Mist | The revenue line, the deals-won bars and the line's dot |
+| Chart mark, so far | `#839DA5` | `#5F7B85` | The current month's bar (dark: 4.66:1 on Panel) |
+| Revenue area | `#06D6A0` Sea Green | `#075E46` | The area under the revenue line (dark: Ink on it is 5.35:1) |
+
+Ink, Won fill and Chart mark are separate tokens, even though they're one color in light mode. In dark mode they split apart, and a Midnight fill that took its color from Ink would turn pale with the text.
+
+These dark pairs have to hold, and a unit test checks them (see Testing):
+
+| Text | On | Needs | Dark ratio |
+|---|---|---|---|
+| Ink | Panel, Page, Late tint, Drop slot, Revenue area | 4.5:1 | 14.44, 11.24, 11.59, 6.02, 5.35 |
+| Muted ink | Panel, Page, Late tint | 4.5:1 | 8.31, 6.47, 6.67 |
+| Midnight | Primary, Marigold, Coral, Won fill | 4.5:1 | 6.40, 7.46, 5.13, 8.30 |
+| White | Small chip colors | 4.5:1 | 4.57, 4.56 |
+| Sea Green text, Marigold text | Panel, Page | 4.5:1 | 8.66 or more |
+
+White on the exact Cerulean and Raspberry fills (3.96:1 and 3.62:1) is the exception agreed in concern 2, in both modes.
 
 ### Stage, chip and chart colors
 
@@ -561,10 +601,10 @@ The brand skill is the source for all of this.
 | Qualified | Marigold `#FFC145` | Midnight |
 | Proposal | Coral `#F78C6B` | Midnight |
 | Negotiation | Cerulean `#118AB2` | White |
-| Won | Midnight `#073B4C` | Sea Mist `#CDD8DB` |
+| Won | Midnight `#073B4C` (dark mode: Sea Mist `#CDD8DB`) | Sea Mist `#CDD8DB` (dark mode: Midnight `#073B4C`) |
 | Lost | Raspberry `#EF476F` | White |
 
-A stage keeps its color everywhere. Negotiation and Lost chips use the small chip shades above, and larger fills, such as the pipeline band, the funnel and the pipeline's column headers, use the colors in this table. Other sets of three follow the brand's trio:
+A stage keeps its color everywhere, and in both modes. Won is the one exception, because a Midnight block can't be seen on a dark page. It trades its two colors, as the Won fill token shows. Negotiation and Lost chips use the small chip shades above, and larger fills, such as the pipeline band, the funnel and the pipeline's column headers, use the colors in this table. Other sets of three follow the brand's trio:
 
 | Set | Sea Green | Marigold | Coral |
 |---|---|---|---|
@@ -597,7 +637,7 @@ Numbers are always in JetBrains Mono, so columns of figures line up. Instrument 
 ### Shapes
 
 - Panels have a 16px radius, cards 10px, inputs and buttons 8px, and chips are fully round.
-- Panels are white on the page background, with no outline and no shadow.
+- Panels sit on the page background, white on `#F0F4F5` in light mode and black on `#04232E` in dark mode, with no outline and no shadow. In dark mode a panel is told apart from the page by color alone (1.29:1), as the brand skill has it, and nothing is added to separate them.
 - There are no gradient fills, and no borders on one edge of a panel. There's no line across the top of the page.
 - Late cards are marked by the chip and tint, never a colored edge.
 - Pipeline columns are headed by a solid block in the stage color, never a colored bar or edge.
@@ -605,17 +645,17 @@ Numbers are always in JetBrains Mono, so columns of figures line up. Instrument 
 
 ### Charts
 
-- **Line chart:** a 2px Midnight line over a solid Sea Green area that runs to the panel's left, right and bottom edges. Won is Midnight, and the fill brings in the brand's primary color without losing the line. The money axis sits inside the panel on the right, and the month labels sit on the fill. The revenue figure sits at the top left on a white backing, so grid lines don't run through it.
+- **Line chart:** a 2px Midnight line over a solid Sea Green area that runs to the panel's left, right and bottom edges. Won is Midnight, and the fill brings in the brand's primary color without losing the line. The money axis sits inside the panel on the right, and the month labels sit on the fill. The revenue figure sits at the top left on a panel-colored backing, so grid lines don't run through it. In dark mode the line is Sea Mist and the area is a deep green, `#075E46`. A bright Sea Green mass would glare on a dark page, and a Sea Mist line on it would be 1.30:1.
 - **Line's current month:** the last segment is dashed, so an unfinished month doesn't look like a fall in sales.
-- **Bar chart:** thin Midnight bars with 4px rounded tops. The current month is a lighter tint of the same color, labeled "so far".
+- **Bar chart:** thin Midnight bars with 4px rounded tops. The current month is a lighter tint of the same color, labeled "so far". In dark mode the bars are Sea Mist and the current month is a darker tint of it.
 - **Sales funnel:** stacked segments narrowing from top to bottom, in stage colors, with 2px gaps and softly rounded corners. The top edge of each segment is as wide as the value that reached it, and the last segment tapers a little further so the shape ends in a neat spout. Each stage name sits inside its segment in the stage's text color. Its full value sits to the right in ink, joined by a dotted leader line. The percentage carried forward sits in a pale pill level with the join between two stages, because it describes the step between them. Build it with Recharts' `FunnelChart` and a custom `shape`.
 - **Pipeline band:** compact blocks, 76px tall, sized by value with 2px gaps. A small stage keeps a minimum width so its label still fits.
-- **All charts:** one axis per chart, so revenue and deal count are never on the same one. Pale horizontal grid lines only. Direct labels on the current month only, which is usually the highest in the sample data. Text is in ink, never the series color. Each chart has a hover tooltip.
+- **All charts:** one axis per chart, so revenue and deal count are never on the same one. Pale horizontal grid lines only. Direct labels on the current month only, which is usually the highest in the sample data. Text is in ink, never the series color. Each chart has a hover tooltip. Charts read their colors from the tokens, so they follow the mode without drawing in again.
 - **Money on axes:** shortened with the currency, such as `$40k` and `$1.2M`.
 
 ### Motion
 
-The revenue line and its fill draw in once on load. Cards slide apart while one is dragged, and settle into place when dropped. Dialogs fade in quickly. Nothing else moves, and all of it stops under reduced motion.
+The revenue line and its fill draw in once on load. Cards slide apart while one is dragged, and settle into place when dropped. Dialogs fade in quickly. Nothing else moves, and all of it stops under reduced motion. Switching color mode doesn't animate: it changes in one frame.
 
 ### Words
 
@@ -645,6 +685,8 @@ The project owner compared three mockups and chose:
 - **A new top-down sales funnel** in place of Mockup 2's funnel bars, in the style common in sales CRMs.
 
 `docs/mockups/4-chosen-design.html` brings these together, with `4-chosen-design-dashboard.png` and `4-chosen-design-pipeline.png` beside it. Build to it, and compare the app with it after any change to the look. Mockups 1 to 3 stay in the folder as a record of the options, and aren't a reference for the build.
+
+The mockups show light mode only. Dark mode has no mockup: it follows the color tokens, and screenshots of the dashboard and the pipeline in both modes are kept in `docs/changes/dark-mode/`.
 
 The figures in the mockups come from `docs/mockups/shared.js` and are examples. The app's sample data follows M1 to M5.
 
@@ -701,7 +743,7 @@ There's no sign-in, so the app relies on being reachable only from this computer
 - An emptied database stays empty after a restart
 - Migrations build the same tables as `tables.py`
 
-**Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, and the table's search and sort.
+**Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, and the table's search and sort. Also the color mode: the `useColorMode` hook, including blocked storage and a saved value that isn't `light` or `dark`, and the contrast pairs in [the color tokens](#color-tokens), worked out from the values in `styles.css` so a changed color that breaks a pair fails the test (L5).
 
 **End to end (Playwright Test)**, with the installed Chrome:
 
@@ -727,5 +769,8 @@ There's no sign-in, so the app relies on being reachable only from this computer
 | Keeping data on this computer | Security | `e2e/security.spec.ts`, `backend/tests/test_every_route.py`, `backend/tests/test_security.py` |
 | When things go wrong | N4, N6, F10, F11, D1, P4 | `e2e/failures.spec.ts`, `frontend/src/crm/forms/forms.test.tsx`, `frontend/src/crm/queries.test.tsx` |
 | Layout rules | Layout rules | `backend/tests/test_layout.py`, `frontend/src/layout.test.ts` |
+| Color mode | L1 to L7 | `e2e/theme.spec.ts`, `frontend/src/lib/useColorMode.test.ts`, `frontend/src/contrast.test.ts` |
 
-**By hand (real use):** the agent uses every section and action in a real browser at 1440 by 900 and 1280 by 720, the way a salesperson would. That includes an emptied database, a restart, and starting the app with the network off. It looks at each screen, compares it with the chosen mockup and fixes what it finds. Then you use it yourself and have the final say. Passing tests is necessary, but it isn't enough.
+`e2e/theme.spec.ts` switches to dark mode with the toggle and checks that it holds after a reload and on every section, that a new browser starts in light, that a stored value that isn't `light` or `dark` opens in light, and that the first paint after a reload in dark mode is already dark. It also opens a dialog, a picker and a message in dark mode and checks that none of them is still white. The shared console check (Q2) covers blocked storage.
+
+**By hand (real use):** the agent uses every section and action in a real browser at 1440 by 900 and 1280 by 720, in light and in dark mode, the way a salesperson would. In dark mode it also looks at a dialog, a message, an empty table and the pipeline mid-drag. That includes an emptied database, a restart, and starting the app with the network off. It looks at each screen, compares it with the chosen mockup and fixes what it finds. Then you use it yourself and have the final say. Passing tests is necessary, but it isn't enough.
