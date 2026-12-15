@@ -1,0 +1,67 @@
+name: CI
+
+# Every push to any branch. No secrets are used or needed: the tests run on their own temporary
+# databases and never call an outside service.
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GITLEAKS_VERSION: 8.30.1
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # The whole history, because gitleaks scans every commit, not just the latest.
+          fetch-depth: 0
+
+      # First, so a leaked secret fails the run before anything else spends time.
+      - name: Install gitleaks
+        run: |
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -fsSL -O "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -O "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --check --ignore-missing "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sudo tar -xzf "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -C /usr/local/bin gitleaks
+          rm "gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          gitleaks version
+
+      - name: Scan the files for secrets
+        run: gitleaks dir . --no-banner --redact
+
+      - name: Scan the history for secrets
+        run: gitleaks git . --no-banner --redact
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      # No version given, so this installs the latest uv. It installs the Python that
+      # pyproject.toml asks for on its own.
+      - uses: astral-sh/setup-uv@v10.4.2
+
+      - name: Install the packages
+        run: npm ci
+
+      # The runner already has Google Chrome, which is what the end-to-end tests drive, so there is
+      # no `playwright install` step.
+      - name: Run every check
+        run: npm run check
+
+      # Playwright empties the folder it writes to, so each project has its own: main, and speed.
+      - name: Upload the Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14

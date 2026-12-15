@@ -26,7 +26,15 @@ export default defineConfig({
   forbidOnly: true,
   retries: 0,
   timeout: 30_000,
-  reporter: [["list"], ["json", { outputFile: process.env.ACCOUNTABLE_E2E_REPORT }]],
+  reporter: [
+    ["list"],
+    ["json", { outputFile: process.env.ACCOUNTABLE_E2E_REPORT }],
+    // The temporary folder, screenshots included, is deleted when npm test ends, so CI asks for
+    // a report that outlives it.
+    ...(process.env.ACCOUNTABLE_E2E_HTML
+      ? [["html", { outputFolder: process.env.ACCOUNTABLE_E2E_HTML, open: "never" }] as const]
+      : []),
+  ],
   outputDir: path.join(path.dirname(database), "playwright-results"),
   projects: [
     { name: "main", testIgnore: "stress.spec.ts" },

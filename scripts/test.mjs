@@ -99,7 +99,13 @@ function browserLayer(name, project, count) {
     command: node,
     args: [playwright, "test", `--project=${project}`],
     live: true,
-    env: { ACCOUNTABLE_TEST_WORKERS: String(count), ACCOUNTABLE_E2E_REPORT: report(file) },
+    env: {
+      ACCOUNTABLE_TEST_WORKERS: String(count),
+      ACCOUNTABLE_E2E_REPORT: report(file),
+      // CI uploads these if a test fails. Each project gets its own folder, since Playwright
+      // empties the one it writes to.
+      ...(process.env.CI ? { ACCOUNTABLE_E2E_HTML: path.join(ROOT, "playwright-report", project) } : {}),
+    },
     read: () => readPlaywright(text(file)),
   };
 }
