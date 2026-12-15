@@ -320,7 +320,7 @@ backend/accountable/
     routers/                      meta, organizations, contacts, deals, activities, dashboard
 backend/tests/
 frontend/src/
-  main.tsx, App.tsx, styles.css
+  main.tsx, App.tsx, styles.css, tokens.css
   lib/                            fetch client, money and date formatting, color mode
   components/                     Shell, DataTable, RecordPicker, ConfirmDelete, LoadFailed, Chip and others
   crm/
@@ -476,7 +476,7 @@ A timeline merges activities and stage changes in the backend, removes duplicate
 
 - **Data:** TanStack Query holds all server data, and it refetches when the window regains focus. After any write, invalidate everything. With one user and this little data, that's simple and hard to get wrong.
 - **Today:** the page can stay open for days, so anything on screen that depends on the date uses `useToday`, which checks the clock every minute and whenever the window is used again. The dashboard reads its figures again when the day changes.
-- **Color mode:** the mode is the `data-theme` attribute on `<html>`, `light` or `dark`, and `styles.css` defines the tokens for each under it. Components use token names only, never a color value and never a `dark:` variant, so there's one place to change a color. The saved choice is `localStorage["accountable-theme"]`. A small inline script in `index.html` reads it and sets the attribute before the app loads, which is what stops a flash. It sets `color-scheme` to match, so native controls follow. A `useColorMode` hook in `lib/` reads and sets the mode for the toggle. Every read or write of storage sits in a try block, so a browser that blocks storage doesn't break the app (L7), and a saved value that isn't `light` or `dark` is ignored. Charts and the Radix dialogs take their colors from the tokens, so they need no mode logic of their own. Sonner's messages get their background and text from the tokens through its style variables. No color is typed in a component: the few that are today, such as the white on the Negotiation and Lost fills, the white ring on the chart's dot and the drag shadow, become tokens or are read from one. The link underline and the scrollbar thumb are Sea Mist today, which is Ink in dark mode, so they use the Soft line token, which is Sea Mist in light mode and changes nothing there. The mode needs no backend and no new library.
+- **Color mode:** the mode is the `data-theme` attribute on `<html>`, `light` or `dark`, and `tokens.css` defines the tokens for each under it. `index.html` links `tokens.css` directly, so the browser holds the first paint until it has loaded. `styles.css` is loaded by the app's script, and in development the page would paint before it and flash. `styles.css` maps Tailwind's color names onto the tokens. Components use token names only, never a color value and never a `dark:` variant, so there's one place to change a color. The saved choice is `localStorage["accountable-theme"]`. A small inline script in `index.html` reads it and sets the attribute before the app loads, which is what stops a flash. It sets `color-scheme` to match, so native controls follow. A `useColorMode` hook in `lib/` reads and sets the mode for the toggle. Every read or write of storage sits in a try block, so a browser that blocks storage doesn't break the app (L7), and a saved value that isn't `light` or `dark` is ignored. Charts and the Radix dialogs take their colors from the tokens, so they need no mode logic of their own. Sonner's messages get their background, text and border from the message tokens through its style variables. Sonner's own light colors differ from the brand's, so the light message tokens equal Sonner's current values, which keeps light mode as it was (L3). No color is typed in a component: the few that are today, such as the white on the Negotiation and Lost fills, the white ring on the chart's dot and the drag shadow, become tokens or are read from one. The link underline and the scrollbar thumb are Sea Mist today, which is Ink in dark mode, so they use the Soft line token, which is Sea Mist in light mode and changes nothing there. The mode needs no backend and no new library.
 - **Instant updates:** only the pipeline move and the follow-up tick update the screen before the server replies, and both roll back on failure.
 - **Board figures:** worked out in the browser from the deals list, so they change as a card lands. They use the same formula as the backend, with a unit test on each side using the same cases.
 - **Dragging:** a 6px move starts a drag, so a click still opens the deal. Keyboard dragging comes from dnd-kit's keyboard sensor. Cards are memoized to stay smooth at 500 deals. Columns aren't virtualized, because that conflicts with dropping a card anywhere. Each column is a droppable, and the board has one draggable that's pointed at a card as it's picked up. While a card is dragged, the others slide apart around a pale slot showing where it will land, and the gap closes behind it. `@dnd-kit/sortable` was dropped: its per-card hooks re-render every card each time a drag crosses a card, which took 241ms at 500 deals. The longest task on this board is about 70ms to 180ms, slowest on the first drags after loading.
@@ -554,7 +554,7 @@ The brand skill is the source for all of this.
 
 ### Color tokens
 
-Every color is a token, defined once for each mode in `styles.css` and nowhere else. A token that is the same in both modes is written once. The dark column follows the brand skill: a `#04232E` page, black panels and cards, and Sea Mist ink. Ratios are against the panel (black in dark mode) and the page. The dark values and ratios are new in this change and were worked out for it.
+Every color is a token, defined once for each mode in `tokens.css` and nowhere else. A token that is the same in both modes is written once. The dark column follows the brand skill: a `#04232E` page, black panels and cards, and Sea Mist ink. Ratios are against the panel (black in dark mode) and the page. The dark values and ratios are new in this change and were worked out for it.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -563,6 +563,8 @@ Every color is a token, defined once for each mode in `styles.css` and nowhere e
 | Ink | `#073B4C` Midnight | `#CDD8DB` Sea Mist | All body text and headings (dark: 14.44:1 on Panel, 11.24:1 on Page) |
 | Muted ink | `#4A6B76` | `#8FA7AF` | Secondary text (light: 5.74:1 on Panel, 5.19:1 on Page. Dark: 8.31:1 and 6.47:1) |
 | Primary | `#06D6A0` Sea Green | same | Main buttons, current section. The text on it is always Midnight `#073B4C`, in both modes (6.40:1). |
+| On bright | `#073B4C` Midnight | same | Text on Sea Green, Marigold and Coral, such as chips, column heads, the current section and Primary buttons. Ink can't be used there, because it is Sea Mist in dark mode (1.30:1 on Sea Green). |
+| On deep | `#FFFFFF` | same | Text on Cerulean, Raspberry and the two small chip colors |
 | Sea Green text | `#047A5B` | `#06D6A0` | If Sea Green is ever needed as text (light: 5.33:1 on Panel, 4.81:1 on Page. Dark: 11.13:1 and 8.66:1) |
 | Marigold text | `#866522` | `#FFC145` | If Marigold is ever needed as text (light: 5.39:1 on Panel, 4.86:1 on Page. Dark: 12.97:1 and 10.09:1) |
 | Information | `#118AB2` Cerulean, white text | same | Focus rings, stage-change entries, charts. As a focus ring in dark mode it's 5.30:1 on Panel and 4.13:1 on Page. |
@@ -578,6 +580,8 @@ Every color is a token, defined once for each mode in `styles.css` and nowhere e
 | Chart mark | `#073B4C` Midnight | `#CDD8DB` Sea Mist | The revenue line, the deals-won bars and the line's dot |
 | Chart mark, so far | `#839DA5` | `#5F7B85` | The current month's bar (dark: 4.66:1 on Panel) |
 | Revenue area | `#06D6A0` Sea Green | `#075E46` | The area under the revenue line (dark: Ink on it is 5.35:1) |
+| Message background, text, border | `#FFFFFF`, `#171717`, `#EDEDED` | Panel, Ink, Soft line | Sonner's messages. The light values are Sonner's own, kept so light mode doesn't change (L3). |
+| Shadows: dialog, picker, lift, tooltip | Midnight at 24%, 20%, 22%, 18%, with the offsets in the code today | Black at a higher opacity | Dialogs, the record picker, the dragged card and chart tooltips. Judged by eye in dark mode. |
 
 Ink, Won fill and Chart mark are separate tokens, even though they're one color in light mode. In dark mode they split apart, and a Midnight fill that took its color from Ink would turn pale with the text.
 
@@ -686,7 +690,7 @@ The project owner compared three mockups and chose:
 
 `docs/mockups/4-chosen-design.html` brings these together, with `4-chosen-design-dashboard.png` and `4-chosen-design-pipeline.png` beside it. Build to it, and compare the app with it after any change to the look. Mockups 1 to 3 stay in the folder as a record of the options, and aren't a reference for the build.
 
-The mockups show light mode only. Dark mode has no mockup: it follows the color tokens, and screenshots of the dashboard and the pipeline in both modes are kept in `docs/changes/dark-mode/`.
+The mockups show light mode only. Dark mode has no mockup: it follows the color tokens, and screenshots of the dashboard and the pipeline in both modes are kept in `docs/changes/dark-mode/`, as `dashboard-light.png`, `dashboard-dark.png`, `pipeline-light.png` and `pipeline-dark.png`.
 
 The figures in the mockups come from `docs/mockups/shared.js` and are examples. The app's sample data follows M1 to M5.
 
@@ -743,7 +747,7 @@ There's no sign-in, so the app relies on being reachable only from this computer
 - An emptied database stays empty after a restart
 - Migrations build the same tables as `tables.py`
 
-**Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, and the table's search and sort. Also the color mode: the `useColorMode` hook, including blocked storage and a saved value that isn't `light` or `dark`, and the contrast pairs in [the color tokens](#color-tokens), worked out from the values in `styles.css` so a changed color that breaks a pair fails the test (L5).
+**Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, and the table's search and sort. Also the color mode: the `useColorMode` hook, including blocked storage and a saved value that isn't `light` or `dark`, and the contrast pairs in [the color tokens](#color-tokens), worked out from the values in `tokens.css` so a changed color that breaks a pair fails the test (L5).
 
 **End to end (Playwright Test)**, with the installed Chrome:
 

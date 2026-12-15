@@ -23,6 +23,7 @@ How code is written in Accountable. `docs/REVIEW.md` checks every change against
 3. **Never pass a plain date to `new Date()`.** It reads the date as UTC and shows the wrong day. **(enforced)** by `frontend/src/layout.test.ts`.
 4. **Every screen handles loading, empty and failed states.** A failed read says so and offers Try again. It never shows a blank page.
 5. **One component per file**, named after the component. A component is a function, and its props have a named type.
+6. **Colors are tokens.** A color value, such as `#06d6a0` or `rgba(...)`, and `text-white`, `bg-white` or a `dark:` variant, are written in `frontend/src/tokens.css` and nowhere else. Components use token names, so the light and dark modes can't drift apart. **(enforced)** by `frontend/src/layout.test.ts`, and the contrast of every pair of text and background by `frontend/src/contrast.test.ts`.
 
 ## Errors and data
 

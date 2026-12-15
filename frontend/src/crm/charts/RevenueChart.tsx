@@ -47,7 +47,7 @@ type DotProps = { cx?: number; cy?: number; payload?: Row };
 
 function EndDot({ cx, cy, payload }: DotProps) {
   if (!payload?.current || cx === undefined || cy === undefined) return null;
-  return <circle cx={cx} cy={cy} r={5} fill="var(--color-ink)" stroke="#fff" strokeWidth={2} />;
+  return <circle cx={cx} cy={cy} r={5} fill="var(--color-chart-mark)" stroke="var(--color-panel)" strokeWidth={2} />;
 }
 
 export function RevenueChart({ months }: { months: Dashboard["months"] }) {
@@ -118,11 +118,11 @@ export function RevenueChart({ months }: { months: Dashboard["months"] }) {
               tickMargin={12}
               allowDataOverflow
             />
-            <Tooltip content={<Tip />} cursor={{ stroke: "var(--color-ink)", strokeWidth: 1 }} />
+            <Tooltip content={<Tip />} cursor={{ stroke: "var(--color-chart-mark)", strokeWidth: 1 }} />
             <Area
               type="linear"
               dataKey="fill"
-              fill="var(--color-sea-green)"
+              fill="var(--color-revenue-area)"
               fillOpacity={1}
               stroke="none"
               baseValue={edges.bottom}
@@ -131,7 +131,7 @@ export function RevenueChart({ months }: { months: Dashboard["months"] }) {
             <Line
               type="linear"
               dataKey="solid"
-              stroke="var(--color-ink)"
+              stroke="var(--color-chart-mark)"
               strokeWidth={2}
               dot={false}
               activeDot={false}
@@ -140,7 +140,7 @@ export function RevenueChart({ months }: { months: Dashboard["months"] }) {
             <Line
               type="linear"
               dataKey="dashed"
-              stroke="var(--color-ink)"
+              stroke="var(--color-chart-mark)"
               strokeWidth={2}
               strokeDasharray="4 4"
               dot={<EndDot />}

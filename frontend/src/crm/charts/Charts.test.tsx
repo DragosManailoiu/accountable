@@ -7,6 +7,7 @@ import { DealsWonChart } from "./DealsWonChart";
 import { PipelineBand } from "./PipelineBand";
 import { RevenueChart } from "./RevenueChart";
 import { SalesFunnel } from "./SalesFunnel";
+import { STAGE_COLORS } from "./stageColors";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -111,6 +112,27 @@ describe("the sales funnel", () => {
     expect(screen.getByText("New")).toBeTruthy();
     expect(screen.getByText("80%")).toBeTruthy();
     expect(screen.getByText("50%")).toBeTruthy();
+  });
+});
+
+describe("chart colors", () => {
+  it("name tokens for Won and keep the other stages' fills", () => {
+    expect(STAGE_COLORS.won).toEqual({ fill: "var(--color-won-fill)", ink: "var(--color-on-won)" });
+    expect(STAGE_COLORS.new.fill).toBe("var(--color-sea-green)");
+    expect(STAGE_COLORS.negotiation.ink).toBe("var(--color-on-deep)");
+    expect(STAGE_COLORS.lost.fill).toBe("var(--color-raspberry)");
+  });
+
+  it("are tokens in every chart's marks, so a mode change needs no redraw", () => {
+    sizeCharts();
+    const { container } = renderApp(<RevenueChart months={MONTHS} />);
+    const paints = [...container.querySelectorAll("[fill], [stroke]")].flatMap((element) => [
+      element.getAttribute("fill"),
+      element.getAttribute("stroke"),
+    ]);
+    for (const paint of paints) {
+      if (paint && paint !== "none") expect(paint, paint).toMatch(/^var\(--color-|^currentColor$/);
+    }
   });
 });
 

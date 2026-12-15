@@ -1,0 +1,94 @@
+/*
+ * Every color and shadow in the app, once for each mode, and nowhere else.
+ * index.html links this file directly, so the browser holds the first paint
+ * until it has loaded. styles.css maps Tailwind's names onto these tokens.
+ * The values and their contrast pairs are in the spec's color tokens.
+ */
+/* Light is the default, and the values dark doesn't change. */
+:root {
+  color-scheme: light;
+
+  --c-page: #f0f4f5;
+  --c-panel: #ffffff;
+  --c-ink: #073b4c;
+  --c-muted: #4a6b76;
+
+  --c-sea-green: #06d6a0;
+  --c-sea-green-text: #047a5b;
+  --c-marigold: #ffc145;
+  --c-marigold-text: #866522;
+  --c-coral: #f78c6b;
+  --c-cerulean: #118ab2;
+  --c-raspberry: #ef476f;
+  --c-chip-info: #107fa4;
+  --c-chip-alert: #d23e62;
+
+  /* Text on the fills above: Midnight on the three bright ones, white on the deep ones. */
+  --c-on-bright: #073b4c;
+  --c-on-deep: #ffffff;
+
+  --c-late-tint: #fdecf1;
+  --c-quiet-line: #e4ecee;
+  --c-soft-line: #cdd8db;
+  --c-drop-slot: color-mix(in oklab, #cdd8db 50%, transparent);
+  --c-dim: color-mix(in oklab, #073b4c 40%, transparent);
+
+  --c-won-fill: #073b4c;
+  --c-on-won: #cdd8db;
+
+  --c-chart-mark: #073b4c;
+  --c-chart-mark-soft: #839da5;
+  --c-revenue-area: #06d6a0;
+
+  /* Sonner's own light colors, kept as they are. */
+  --c-message-bg: #ffffff;
+  --c-message-text: #171717;
+  --c-message-border: #ededed;
+
+  --c-shadow-dialog: 0 12px 40px rgba(7, 59, 76, 0.24);
+  --c-shadow-picker: 0 8px 28px rgba(7, 59, 76, 0.2);
+  --c-shadow-lift: 0 10px 28px rgba(7, 59, 76, 0.22);
+  --c-shadow-tooltip: 0 6px 20px rgba(7, 59, 76, 0.18);
+}
+
+/*
+ * Dark overrides only what changes. The accent fills, the stage colors, the two
+ * chip colors and the white and Midnight text on them stay as they are.
+ */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --c-page: #04232e;
+  --c-panel: #000000;
+  --c-ink: #cdd8db;
+  --c-muted: #8fa7af;
+
+  --c-sea-green-text: #06d6a0;
+  --c-marigold-text: #ffc145;
+
+  --c-late-tint: #33121e;
+  --c-quiet-line: #1b3f4a;
+  --c-soft-line: #3a5c67;
+  --c-drop-slot: #2a505c;
+  --c-dim: color-mix(in oklab, #cdd8db 20%, transparent);
+
+  --c-won-fill: #cdd8db;
+  --c-on-won: #073b4c;
+
+  --c-chart-mark: #cdd8db;
+  --c-chart-mark-soft: #5f7b85;
+  --c-revenue-area: #075e46;
+
+  --c-message-bg: var(--c-panel);
+  --c-message-text: var(--c-ink);
+  --c-message-border: var(--c-soft-line);
+
+  --c-shadow-dialog: 0 12px 40px rgba(0, 0, 0, 0.6);
+  --c-shadow-picker: 0 8px 28px rgba(0, 0, 0, 0.55);
+  --c-shadow-lift: 0 10px 28px rgba(0, 0, 0, 0.6);
+  --c-shadow-tooltip: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+html {
+  background: var(--c-page);
+}

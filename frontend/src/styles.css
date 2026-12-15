@@ -1,25 +1,42 @@
 @import "tailwindcss";
 
-/* Values from docs/mockups/shared.css and the spec's color tokens. */
+/*
+ * Tailwind's names, pointed at the tokens in tokens.css. No color value is written here.
+ * Plain @theme, not inline, so the --color-* variables exist for the charts to read.
+ */
 @theme {
-  --color-page: #f0f4f5;
-  --color-panel: #ffffff;
-  --color-ink: #073b4c;
-  --color-muted: #4a6b76;
-  --color-sea-green: #06d6a0;
-  --color-sea-green-text: #047a5b;
-  --color-marigold: #ffc145;
-  --color-marigold-text: #866522;
-  --color-coral: #f78c6b;
-  --color-cerulean: #118ab2;
-  --color-raspberry: #ef476f;
-  --color-sea-mist: #cdd8db;
-  --color-chip-info: #107fa4;
-  --color-chip-alert: #d23e62;
-  --color-late-tint: #fdecf1;
-  --color-grid: #e4ecee;
-  --color-bar-soft: #839da5;
+  --color-page: var(--c-page);
+  --color-panel: var(--c-panel);
+  --color-ink: var(--c-ink);
+  --color-muted: var(--c-muted);
+  --color-sea-green: var(--c-sea-green);
+  --color-sea-green-text: var(--c-sea-green-text);
+  --color-marigold: var(--c-marigold);
+  --color-marigold-text: var(--c-marigold-text);
+  --color-coral: var(--c-coral);
+  --color-cerulean: var(--c-cerulean);
+  --color-raspberry: var(--c-raspberry);
+  --color-chip-info: var(--c-chip-info);
+  --color-chip-alert: var(--c-chip-alert);
+  --color-on-bright: var(--c-on-bright);
+  --color-on-deep: var(--c-on-deep);
+  --color-late-tint: var(--c-late-tint);
+  --color-grid: var(--c-quiet-line);
+  --color-soft-line: var(--c-soft-line);
+  --color-drop-slot: var(--c-drop-slot);
+  --color-dim: var(--c-dim);
+  --color-won-fill: var(--c-won-fill);
+  --color-on-won: var(--c-on-won);
+  --color-chart-mark: var(--c-chart-mark);
+  --color-chart-mark-soft: var(--c-chart-mark-soft);
+  --color-revenue-area: var(--c-revenue-area);
+  --shadow-dialog: var(--c-shadow-dialog);
+  --shadow-picker: var(--c-shadow-picker);
+  --shadow-lift: var(--c-shadow-lift);
+  --shadow-tooltip: var(--c-shadow-tooltip);
+}
 
+@theme {
   --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
@@ -90,7 +107,7 @@
 
 @utility link {
   text-decoration: underline;
-  text-decoration-color: var(--color-sea-mist);
+  text-decoration-color: var(--color-soft-line);
   text-underline-offset: 3px;
 
   &:hover {
@@ -151,7 +168,7 @@
 
   .btn-primary {
     background: var(--color-sea-green);
-    color: var(--color-ink);
+    color: var(--color-on-bright);
   }
 
   .btn-secondary {
@@ -161,7 +178,7 @@
 
   .btn-danger {
     background: var(--color-raspberry);
-    color: #fff;
+    color: var(--color-on-deep);
   }
 
   .icon-btn {

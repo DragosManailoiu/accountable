@@ -11,6 +11,30 @@ The MVP is built and its automated tests pass. `docs/spec.md` describes the prod
 - **Phase 7, dashboard:** done. It was checked against the mockup at both sizes with sample data, an empty database and data at the limits.
 - **Phase 8, finish the build:** done.
 
+## Dark mode (branch `dark-mode`)
+
+The plan is `docs/changes/dark-mode/plan.md`. Progress by phase:
+
+- **Phase 1, baseline and spikes:** done. A throwaway Playwright script, kept outside the repo, dumped the computed colors of every element on 26 screens at 1440 by 900 and 1280 by 720, from a second worktree of the starting commit. That's 52 dumps and screenshots, with the sample data and with an empty database. Spikes: Tailwind's plain `@theme { --color-page: var(--c-page) }` keeps `bg-page` working and still leaves `var(--color-page)` for the charts to read. A `<link rel="stylesheet">` to `tokens.css` in `index.html` holds the first paint in development, which a stylesheet imported by the app's script doesn't. Sonner 2's light message colors are `#fff`, `#171717` and `#ededed`, and the page confirms them. Spec corrections made: tokens live in `tokens.css`, On bright and On deep text tokens, message and shadow tokens, and the screenshot names.
+- **Phase 2, colors become tokens:** done. `frontend/src/tokens.css` holds every color and shadow, and `styles.css` maps Tailwind's names onto them. No color is typed anywhere else, and a new test in `layout.test.ts` keeps it that way. The light mode computed styles match the Phase 1 baseline on all 52 dumps. The one difference is that `<html>` now has the page color, where it was transparent over a white canvas, so the canvas matches the mode.
+
+- **Phase 3, dark mode behind the toggle:** done. `tokens.css` has the dark values under `:root[data-theme="dark"]`, and `contrast.test.ts` reads it and checks every pair in the spec for both modes, and that the light values equal what they were before. An inline script in `index.html` sets the saved mode before first paint. `lib/useColorMode.ts` follows the `data-theme` attribute with `useSyncExternalStore`. `ColorModeToggle` sits after the date in `Shell`, and `Toaster` takes the mode and the message tokens. In light mode the computed styles still match the Phase 1 baseline on all 52 dumps, apart from the toggle itself and `color-scheme`. A walk of every screen in dark mode found nothing still light.
+- **Phase 4, look at it and tune:** done, with one pass by eye over the dark captures of every screen at both sizes: the dashboard with each chart hovered, the pipeline, a drag in progress, the add dialog with its picker, the delete dialog, a message, a record page, the Contacts filter and the empty dashboard. No value needed to change. The weak spots named in the spec still look as expected and are for the project owner to judge: panels at 1.29:1 against the page, the dialog edge against the dimmed page, late cards at 1.25:1 against a normal card (the Late chip and the tint together still mark them), and the dragged card's shadow on black, which can't be seen on a black column slot. After the tuning pass the light mode computed styles still match the baseline.
+- **Phase 5, end-to-end tests:** done. `e2e/theme.spec.ts` has 26 tests covering the plan's list. To check they can fail, two bugs were put in on purpose: Sea Mist text on the bright fills (the contrast walk caught it, with 1.30:1 on Sea Green) and no inline script (four tests caught it). Both were taken out again.
+
+- **Phase 6, finish:** the four screenshots are saved in `docs/changes/dark-mode/`, at 1440 by 900, from the sample data. `docs/STANDARDS.md` has the colors rule.
+
+### What changed outside the plan's list
+
+- `e2e/quality.spec.ts`: the keyboard test presses Tab one more time on each screen (19, 17 and 11), because the toggle joins the top bar's Tab order.
+- Spec corrections, as the plan said: colors live in `tokens.css`, On bright and On deep tokens, message and shadow tokens, and the screenshot names.
+- `<html>` now has the page color, so the canvas behind the page matches the mode. It's the only computed style in light mode that differs from before, apart from `color-scheme`.
+
+### Left for later
+
+- A second tab isn't updated when the mode changes in another. It follows on its next reload.
+- The saved choice is per address, so `localhost` and `127.0.0.1` each keep their own.
+
 ## Compared with the chosen mockup
 
 The app was compared with `docs/mockups/4-chosen-design.html` using Playwright, at 1440 by 900 and 1280 by 720, with the sample data seeded for the mockup's date of Oct 31, 2026. The Pipeline matches the mockup exactly. The Dashboard's layout, figures and charts match to within a pixel, and its Recent activity list holds different entries, because the mockup's are examples. Organizations, Contacts and Deals aren't in the mockup, and use the same shell, colors and type.
