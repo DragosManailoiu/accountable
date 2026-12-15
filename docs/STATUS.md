@@ -38,8 +38,8 @@ The plan is `docs/changes/dark-mode/plan.md`. Progress by phase:
 
 ## Claude Code harness
 
-- **Desktop notifications:** when Claude Code finishes responding in this repo, the Stop hook shows a desktop notification with the project name and a short preview of the final message. It fires only after `npm run check:quick` lets the agent stop, so a failed check that sends the agent back doesn't notify early. It uses a Windows toast, macOS Notification Center or Linux `notify-send` depending on the platform.
-- **Notification check:** this line was added only to trigger a turn that ends with a notification. Delete it once the notification has been seen. The first try showed nothing because Windows notifications were off, so this is the second try.
+- **Desktop notifications:** when Claude Code finishes responding in this repo, the Stop hook shows a desktop notification with the project name and a short preview of the final message. It fires only when the hook lets the agent stop: after `npm run check:quick` passes, or on the retry after a failed check, which is let go without running the checks again. A failed check that sends the agent back doesn't notify. It uses a Windows toast, macOS Notification Center or Linux `notify-send` depending on the platform.
+- **Windows toast timing:** the hook waits for the notifier to exit, up to 10 seconds, before it ends. On Windows the toast didn't show when the notifier was detached, or when the hook exited right after starting it. Checked by hand on Windows only. macOS and Linux weren't tried.
 
 ## Compared with the chosen mockup
 
