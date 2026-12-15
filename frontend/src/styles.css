@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 /*
- * Tailwind's names, pointed at the tokens in tokens.css. No color value is written here.
- * Plain @theme, not inline, so the --color-* variables exist for the charts to read.
+ * The colors and shadows are Tailwind's names, pointed at the tokens in tokens.css. No color
+ * value is written here. Plain @theme, not inline, so the --color-* variables exist for the
+ * charts to read.
  */
 @theme {
   --color-page: var(--c-page);
@@ -34,9 +35,7 @@
   --shadow-picker: var(--c-shadow-picker);
   --shadow-lift: var(--c-shadow-lift);
   --shadow-tooltip: var(--c-shadow-tooltip);
-}
 
-@theme {
   --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
   --font-serif: "Instrument Serif", Georgia, serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;

@@ -27,6 +27,7 @@ The plan is `docs/changes/dark-mode/plan.md`. Progress by phase:
 ### What changed outside the plan's list
 
 - `e2e/quality.spec.ts`: the keyboard test presses Tab one more time on each screen (19, 17 and 11), because the toggle joins the top bar's Tab order.
+- `e2e/helpers.ts`: a Windows fix that isn't part of dark mode. The tests that start a copy of the app with `scripts/dev.mjs` stopped it with `child.kill`, which on Windows ends the script without running its handler, so its Vite and uvicorn servers stayed up and kept their ports. The next test then failed with "Port 5300 is in use", and 5 tests failed on every run. `stopTree` now ends the whole process tree with `taskkill /T` on Windows, and keeps `child.kill` elsewhere. It also stops a copy that didn't start. Mac and Linux behave as before and weren't tried. One run after the fix failed a single test with `ERR_NO_BUFFER_SPACE` (a Windows network error, not an app error), and the next run passed in full.
 - Spec corrections, as the plan said: colors live in `tokens.css`, On bright and On deep tokens, message and shadow tokens, and the screenshot names.
 - `<html>` now has the page color, so the canvas behind the page matches the mode. It's the only computed style in light mode that differs from before, apart from `color-scheme`.
 
@@ -34,6 +35,11 @@ The plan is `docs/changes/dark-mode/plan.md`. Progress by phase:
 
 - A second tab isn't updated when the mode changes in another. It follows on its next reload.
 - The saved choice is per address, so `localhost` and `127.0.0.1` each keep their own.
+
+## Claude Code harness
+
+- **Desktop notifications:** when Claude Code finishes responding in this repo, the Stop hook shows a desktop notification with the project name and a short preview of the final message. It fires only after `npm run check:quick` lets the agent stop, so a failed check that sends the agent back doesn't notify early. It uses a Windows toast, macOS Notification Center or Linux `notify-send` depending on the platform.
+- **Notification check:** this line was added only to trigger a turn that ends with a notification. Delete it once the notification has been seen. The first try showed nothing because Windows notifications were off, so this is the second try.
 
 ## Compared with the chosen mockup
 

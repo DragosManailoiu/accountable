@@ -7,15 +7,17 @@
     <script>
       // Sets the saved mode before anything paints, so a saved choice never flashes the other one.
       // The key and values match frontend/src/lib/useColorMode.ts, and a test keeps them so.
-      try {
-        var saved = localStorage.getItem("accountable-theme");
-        if (saved === "light" || saved === "dark") {
-          document.documentElement.setAttribute("data-theme", saved);
-          document.documentElement.style.colorScheme = saved;
+      (function () {
+        try {
+          var saved = localStorage.getItem("accountable-theme");
+          if (saved === "light" || saved === "dark") {
+            document.documentElement.setAttribute("data-theme", saved);
+            document.documentElement.style.colorScheme = saved;
+          }
+        } catch (error) {
+          // Blocked storage: stay in light, which is the default.
         }
-      } catch (error) {
-        // Blocked storage: stay in light, which is the default.
-      }
+      })();
     </script>
     <link rel="stylesheet" href="/src/tokens.css" />
     <title>Accountable</title>

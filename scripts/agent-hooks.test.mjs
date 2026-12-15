@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { envEditProblem, failureReason, isEnvFile, stopDecision } from "./agent-hooks.mjs";
+import {
+  completionNotice,
+  envEditProblem,
+  failureReason,
+  isEnvFile,
+  notificationCommand,
+  stopDecision,
+} from "./agent-hooks.mjs";
 
 describe("isEnvFile", () => {
   it.each([
@@ -135,5 +142,64 @@ describe("stopDecision", () => {
 
   it("lets the agent stop when it was already sent back once, so it can't loop forever", () => {
     expect(stopDecision({ stopHookActive: true, passed: false, output: failedRun })).toBeNull();
+  });
+});
+
+describe("completionNotice", () => {
+  it("names the project and shows a short one-line preview of a long, multi-line reply", () => {
+    const notice = completionNotice({
+      cwd: "C:\\Users\\me\\accountable",
+      last_assistant_message: `First line.\n\n${"detail ".repeat(40)}the end.`,
+    });
+    expect(notice.title).toBe("Claude Code - accountable");
+    expect(notice.body).not.toContain("\n");
+    expect(notice.body).toContain("First line. detail");
+    expect(notice.body.length).toBe(160);
+    expect(notice.body.endsWith("…")).toBe(true);
+  });
+
+  it("falls back to a short message when the reply is empty", () => {
+    expect(completionNotice({ cwd: "/repo/accountable" }).body).toBe("Finished responding.");
+  });
+});
+
+describe("notificationCommand", () => {
+  it("uses a Windows toast and passes the text through environment variables", () => {
+    const command = notificationCommand({
+      platform: "win32",
+      title: 'Claude Code - "accountable"',
+      body: "Done; $(not a command)",
+    });
+    expect(command.command).toBe("powershell.exe");
+    expect(command.args).toContain("-Command");
+    expect(command.env.NOTIFY_TITLE).toBe('Claude Code - "accountable"');
+    expect(command.env.NOTIFY_BODY).toBe("Done; $(not a command)");
+    expect(command.args.join(" ")).not.toContain("Done;");
+  });
+
+  it("escapes quotes for macOS notifications", () => {
+    const command = notificationCommand({
+      platform: "darwin",
+      title: 'Claude Code - "accountable"',
+      body: 'Finished "the job"',
+    });
+    expect(command.command).toBe("osascript");
+    expect(command.args).toEqual([
+      "-e",
+      'display notification "Finished \\"the job\\"" with title "Claude Code - \\"accountable\\""',
+    ]);
+  });
+
+  it("uses notify-send on Linux", () => {
+    expect(
+      notificationCommand({ platform: "linux", title: "Claude Code - accountable", body: "Done." }),
+    ).toEqual({
+      command: "notify-send",
+      args: ["Claude Code - accountable", "Done."],
+    });
+  });
+
+  it("does nothing on a platform without a notification command", () => {
+    expect(notificationCommand({ platform: "freebsd", title: "x", body: "y" })).toBeNull();
   });
 });

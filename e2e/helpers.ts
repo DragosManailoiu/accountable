@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
@@ -180,17 +180,34 @@ export function runDevScript(env: NodeJS.ProcessEnv) {
   return { child, ...trackedProcess(child) };
 }
 
+/**
+ * Stops a copy of the app and the servers it started. On Mac and Linux a signal to the script
+ * is passed on by its handler. On Windows, `kill` ends the script outright, so its handler never
+ * runs and the Vite and uvicorn servers it started would keep their ports for the next test.
+ * `taskkill /T` ends the whole tree instead. A real Ctrl+C reaches every process in the window.
+ */
+function stopTree(child: ChildProcess, signal: NodeJS.Signals) {
+  if (process.platform === "win32" && child.pid !== undefined) {
+    spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  } else {
+    child.kill(signal);
+  }
+}
+
 export async function startCopy(database: string, extra: Record<string, string> = {}): Promise<AppCopy> {
   const { child, output, exited } = runDevScript(copyEnv(database, extra));
   const deadline = Date.now() + 60_000;
   while (!output().includes("Accountable is running at")) {
-    if (Date.now() > deadline || child.exitCode !== null) throw new Error(`The copy didn't start:\n${output()}`);
+    if (Date.now() > deadline || child.exitCode !== null) {
+      stopTree(child, "SIGTERM");
+      throw new Error(`The copy didn't start:\n${output()}`);
+    }
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
   return {
     output,
     stop: (signal = "SIGINT") => {
-      child.kill(signal);
+      stopTree(child, signal);
       return exited;
     },
   };

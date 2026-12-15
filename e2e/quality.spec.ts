@@ -61,7 +61,6 @@ test("a walk through every screen and main action logs no console errors", async
   await page.waitForLoadState("networkidle");
 });
 
-// The color mode toggle sits in the top bar, so each count is one more than it was before dark mode.
 async function tabThrough(page: Page, presses: number) {
   const reached = new Set<string>();
   for (let press = 0; press < presses; press += 1) {
@@ -85,6 +84,7 @@ async function tabThrough(page: Page, presses: number) {
 test("every control can be reached by Tab and shows a focus ring", async ({ page }) => {
   await page.goto("/organizations");
   await expect(page.locator("tbody tr").first()).toBeVisible();
+  // Each count below is one more than before dark mode, because the color mode toggle joins the top bar.
   const table = await tabThrough(page, 19);
   for (const name of ["A Dashboard", "A Deals", "BUTTON Add organization", "INPUT Search organizations", "BUTTON Name"]) {
     expect([...table], name).toContain(name);
