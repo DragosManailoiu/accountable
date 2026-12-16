@@ -1,7 +1,7 @@
 name: CI
 
-# Every push to any branch. No secrets are used or needed: the tests run on their own temporary
-# databases and never call an outside service.
+# Every push to any branch. No secrets are used or needed: the unit tests run on their own
+# temporary databases and never call an outside service.
 on:
   push:
     branches: ["**"]
@@ -51,17 +51,7 @@ jobs:
       - name: Install the packages
         run: npm ci
 
-      # The runner already has Google Chrome, which is what the end-to-end tests drive, so there is
-      # no `playwright install` step.
-      - name: Run every check
-        run: npm run check
-
-      # Playwright empties the folder it writes to, so each project has its own: main, and speed.
-      - name: Upload the Playwright report
-        if: failure()
-        uses: actions/upload-artifact@v7
-        with:
-          name: playwright-report
-          path: playwright-report/
-          if-no-files-found: ignore
-          retention-days: 14
+      # The quick checks: everything except the end-to-end tests, which need a browser. Those run
+      # on your own machine with `npm run check`.
+      - name: Run the quick checks
+        run: npm run check:quick

@@ -21,7 +21,7 @@ Commands are npm scripts in a `package.json` at the repo root, with `frontend/` 
 
 A lefthook pre-commit hook runs the quick checks on staged files, and two Claude Code hooks in `.claude/hooks/` run `npm run check:quick` when the agent finishes a turn and block edits to `.env`. The checks use Prettier and ESLint (with `typescript-eslint`, React Hooks and `jsx-a11y`) for the frontend, ruff and ty for the backend, `tsc` for the frontend's types and gitleaks for secrets. The frontend's type check and `@typescript/native` run TypeScript 7, while the `typescript` package is the 6.x compatibility build, because `typescript-eslint` doesn't support 7 yet. Drop that alias when it does.
 
-GitHub Actions runs `npm run check` on every push to any branch (`.github/workflows/ci.yml`). It scans for secrets first, and uploads the Playwright report if a check fails.
+GitHub Actions runs `npm run check:quick` on every push to any branch (`.github/workflows/ci.yml`). It scans for secrets first. CI leaves out the end-to-end tests, so run `npm run check` on your own machine before you merge.
 
 Testing will cover:
 
