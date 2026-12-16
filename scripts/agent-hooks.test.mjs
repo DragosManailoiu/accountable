@@ -7,6 +7,7 @@ import {
   isEnvFile,
   notificationCommand,
   stopDecision,
+  subagentToolProblem,
 } from "./agent-hooks.mjs";
 
 describe("isEnvFile", () => {
@@ -69,6 +70,138 @@ describe("envEditProblem", () => {
     expect(envEditProblem({ file_path: "/repo/backend/accountable/db.py" })).toBeNull();
     expect(envEditProblem({})).toBeNull();
     expect(envEditProblem(undefined)).toBeNull();
+  });
+});
+
+describe("subagentToolProblem for the reviewer", () => {
+  const problem = (tool_name, tool_input) => subagentToolProblem("reviewer", { tool_name, tool_input }, "/repo");
+
+  it.each([
+    "git diff main...HEAD",
+    "git log main..HEAD --oneline",
+    "git show HEAD~1 --stat",
+    "git status",
+    "git blame backend/accountable/db.py",
+    "git ls-files docs",
+    "ls docs/changes",
+    "ls",
+  ])("lets %s through", (command) => {
+    expect(problem("Bash", { command })).toBeNull();
+  });
+
+  it.each([
+    "cat .env",
+    "cat .e*",
+    "cat .?nv",
+    'cat .e""nv',
+    "grep -r KEY .",
+    "rg -u KEY",
+    "node -e \"require('fs').readFileSync('.'+'env')\"",
+    "python -c 'print(1)'",
+    "npm run check",
+    "git diff; cat .env",
+    "git diff && ls",
+    "git log | head",
+    "git diff > out.txt",
+    "git log $(cat .env)",
+    "git log `ls`",
+    "git diff --no-index a b",
+    "git diff --output=out.txt",
+    "git branch -D main",
+    "git checkout main",
+    "ls .env",
+    "git show HEAD:.env",
+    "git diff -- .env.local",
+    "ls ..\\.env",
+    "git diff\ncat x",
+  ])("refuses %s", (command) => {
+    expect(problem("Bash", { command })).toContain("Blocked");
+  });
+
+  it("refuses a Bash call with no command", () => {
+    expect(problem("Bash", {})).toContain("Blocked");
+  });
+
+  it.each([
+    { file_path: "/repo/.env" },
+    { file_path: "C:\\repo\\backend\\.env" },
+    { file_path: "/repo/.env.local" },
+    { path: "/repo/frontend/.env", pattern: "KEY" },
+    { path: ".", pattern: "KEY", glob: ".env*" },
+    { path: ".", pattern: "KEY", glob: "*.env" },
+    { path: ".", pattern: "KEY", glob: ".e*" },
+    { path: ".", pattern: "KEY", glob: "{.env,.envrc}" },
+    { path: ".", pattern: "KEY", glob: ".?nv" },
+  ])("refuses a Read or Grep aimed at the secrets: %j", (toolInput) => {
+    expect(problem("Read", toolInput)).toContain("Blocked");
+    expect(problem("Grep", toolInput)).toContain("Blocked");
+  });
+
+  it("lets a Read or Grep of the example and of ordinary files through", () => {
+    expect(problem("Read", { file_path: "/repo/.env.example" })).toBeNull();
+    expect(problem("Read", { file_path: "/repo/docs/spec.md" })).toBeNull();
+    expect(problem("Grep", { pattern: "dotenv", path: "backend", glob: "*.py" })).toBeNull();
+    expect(problem("Grep", { pattern: "x", glob: "**/*.{ts,tsx}" })).toBeNull();
+    expect(problem("Grep", { pattern: "x" })).toBeNull();
+  });
+
+  it("leaves a tool it has no rule for alone", () => {
+    expect(problem("Glob", { pattern: ".e*" })).toBeNull();
+  });
+});
+
+describe("subagentToolProblem for ui-check", () => {
+  const root = "/repo";
+  const problem = (tool_name, tool_input) => subagentToolProblem("ui-check", { tool_name, tool_input }, root);
+  const screenshot = (filename) => problem("mcp__playwright__browser_take_screenshot", { type: "png", filename });
+
+  it.each([
+    ".playwright-mcp/home-light.png",
+    ".playwright-mcp/deals/board-dark.png",
+    "./.playwright-mcp/home.png",
+    ".playwright-mcp\\home.png",
+    "/repo/.playwright-mcp/home.png",
+  ])("lets a screenshot saved as %s through", (filename) => {
+    expect(screenshot(filename)).toBeNull();
+  });
+
+  it.each([
+    "home.png",
+    "docs/home.png",
+    ".playwright-mcp",
+    ".playwright-mcp/",
+    ".playwright-mcp/../home.png",
+    ".playwright-mcp/../../elsewhere/home.png",
+    "../.playwright-mcp/home.png",
+    "/tmp/home.png",
+    "/repo/.playwright-mcp-other/home.png",
+    "C:\\Users\\someone\\home.png",
+  ])("refuses a screenshot saved as %s", (filename) => {
+    expect(screenshot(filename)).toContain(".playwright-mcp/");
+  });
+
+  it("refuses a screenshot with no filename, which would land in a folder the hook can't check", () => {
+    expect(screenshot(undefined)).toContain("filename");
+    expect(screenshot("")).toContain("filename");
+  });
+
+  it("holds every Playwright tool that writes a file to the same folder", () => {
+    expect(problem("mcp__playwright__browser_snapshot", { filename: "snapshot.md" })).toContain("Blocked");
+    expect(problem("mcp__playwright__browser_evaluate", { function: "() => 1", filename: "out.json" })).toContain("Blocked");
+    expect(problem("mcp__playwright__browser_snapshot", { filename: ".playwright-mcp/snapshot.md" })).toBeNull();
+  });
+
+  it("lets a Playwright tool that writes no file through", () => {
+    expect(problem("mcp__playwright__browser_navigate", { url: "http://localhost:5173" })).toBeNull();
+    expect(problem("mcp__playwright__browser_snapshot", {})).toBeNull();
+    expect(problem("mcp__playwright__browser_click", { target: "e3" })).toBeNull();
+  });
+});
+
+describe("subagentToolProblem for an unknown agent", () => {
+  it("refuses, so a mistyped agent name can't turn the guard off", () => {
+    expect(subagentToolProblem("reviwer", { tool_name: "Bash", tool_input: { command: "ls" } }, "/repo")).toContain("no guard");
+    expect(subagentToolProblem(undefined, {}, "/repo")).toContain("no guard");
   });
 });
 

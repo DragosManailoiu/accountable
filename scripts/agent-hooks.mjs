@@ -2,6 +2,7 @@
 // with the rest of scripts/. Node built-ins only.
 
 import { spawn } from "node:child_process";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 
 /** The file name at the end of a path, which on Windows can arrive with backslashes. */
 function fileName(filePath) {
@@ -37,6 +38,97 @@ export function envEditProblem(toolInput) {
     envFileInCommand(toolInput?.command);
   if (!target) return null;
   return `Blocked: ${target} holds the real secrets, and the project owner edits it by hand. Don't edit it. Put a placeholder in .env.example if the setting needs documenting.`;
+}
+
+// The reviewer only reads history, so it gets an allowlist instead of a list of what to refuse: a
+// list of refusals always leaves another way to the file, such as `cat .e*` or `node -e`. Branch
+// is left out because `git branch name` creates one.
+const REVIEWER_COMMAND = /^(?:git (?:diff|log|show|status|blame|ls-files|rev-parse)|ls)(?:\s|$)/;
+// Chaining, redirects, substitution, wildcards and backslashes. Each lets a command reach a file
+// without writing its name out.
+const SHELL_SYNTAX = /[;&|<>`$()\\*?[\]{}\r\n]/;
+// Git options that read or write a file outside the repository's history.
+const GIT_FILE_OPTION = /(?:^|\s)(?:--no-index|--output(?:=|\s|$)|--ext-diff|--open-files-in-pager|-O)/;
+
+function reviewerBashProblem(command) {
+  const text = String(command ?? "").trim();
+  if (!REVIEWER_COMMAND.test(text)) {
+    return "Blocked: the reviewer may only run git diff, log, show, status, blame, ls-files and rev-parse, and ls. Use the Grep tool to search.";
+  }
+  if (SHELL_SYNTAX.test(text)) {
+    return "Blocked: the reviewer's commands are plain. No chaining, redirects, substitution, wildcards or backslashes.";
+  }
+  if (GIT_FILE_OPTION.test(text)) {
+    return "Blocked: that git option reads or writes a file outside the repository's history.";
+  }
+  // Quotes can split a name (.e""nv) and a colon joins a revision to a path (HEAD:.env), so look
+  // for it again without them. Backslashes are already refused, so no Windows drive letter is lost.
+  const target = envFileInCommand(text.replace(/["']/g, "").replace(/:/g, " "));
+  return target ? `Blocked: ${target} holds the real secrets. The reviewer never reads it.` : null;
+}
+
+/** Could this glob match a file of secrets? Ripgrep lets an explicit glob override .gitignore. */
+function globCouldMatchEnv(glob) {
+  return String(glob)
+    .split(/\s+/)
+    .filter(Boolean)
+    .some((part) => {
+      const source = part
+        .replace(/[.+^$()|[\]\\]/g, "\\$&")
+        .replace(/\*+/g, ".*")
+        .replace(/\?/g, ".")
+        .replace(/\{/g, "(?:")
+        .replace(/\}/g, ")")
+        .replace(/,/g, "|");
+      const pattern = new RegExp(`^(?:.*/)?(?:${source})$`, "i");
+      return pattern.test(".env") || pattern.test(".env.local");
+    });
+}
+
+// Glob only returns file names, so it can't leak what is inside .env and isn't guarded.
+function reviewerSearchProblem(toolInput) {
+  const target = [toolInput?.file_path, toolInput?.path].find((path) => path && isEnvFile(path));
+  if (target) return `Blocked: ${target} holds the real secrets. The reviewer never reads it.`;
+  if (toolInput?.glob && globCouldMatchEnv(toolInput.glob)) {
+    return `Blocked: the glob ${toolInput.glob} would search the file of secrets. Name the files you want.`;
+  }
+  return null;
+}
+
+const SCREENSHOT_FOLDER = ".playwright-mcp";
+
+/**
+ * Playwright tools write the file named in `filename` relative to the project root. Every such file
+ * has to land in .playwright-mcp/, which git ignores. A screenshot with no filename goes to a
+ * default folder the hook can't check, so it needs one.
+ */
+function playwrightFileProblem(toolName, toolInput, root) {
+  const filename = toolInput?.filename;
+  if (!filename) {
+    return toolName.endsWith("browser_take_screenshot")
+      ? `Blocked: save the screenshot in ${SCREENSHOT_FOLDER}/ by passing a filename such as "${SCREENSHOT_FOLDER}/home-light.png".`
+      : null;
+  }
+  const inside = relative(resolve(root, SCREENSHOT_FOLDER), resolve(root, String(filename)));
+  const escapes = inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside);
+  if (inside && !escapes) return null;
+  return `Blocked: ${filename} is outside ${SCREENSHOT_FOLDER}/. Save it as "${SCREENSHOT_FOLDER}/<name>".`;
+}
+
+/**
+ * The reason to refuse a subagent's PreToolUse call, or null to let it through. `agent` names the
+ * guard, which the agent's own frontmatter picks, so the guards apply to that agent alone. An
+ * agent with no guard is refused rather than let through.
+ */
+export function subagentToolProblem(agent, event, root) {
+  const toolName = String(event?.tool_name ?? "");
+  const toolInput = event?.tool_input;
+  if (agent === "reviewer") {
+    if (toolName === "Bash") return reviewerBashProblem(toolInput?.command);
+    return toolName === "Read" || toolName === "Grep" ? reviewerSearchProblem(toolInput) : null;
+  }
+  if (agent === "ui-check") return playwrightFileProblem(toolName, toolInput, root);
+  return `Blocked: no guard is defined for the agent "${agent}".`;
 }
 
 const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
